@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'theme.dart';
-import 'app_state.dart';
-import 'results.dart';
-import 'main.dart' show LoginScreen, showLanguageSheet, showPasswordSheet;
+import '../../core/theme.dart';
+import '../../state/app_state.dart';
+import 'results_screens.dart';
+import '../auth/login_screen.dart';
+import '../auth/account_screens.dart';
 
 class TeacherShell extends StatefulWidget {
   const TeacherShell({super.key});
@@ -435,7 +436,8 @@ class TeacherProfile extends StatelessWidget {
               ),
               InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => showLanguageSheet(context),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LanguageScreen())),
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -501,8 +503,9 @@ class TeacherProfile extends StatelessWidget {
                   style: ts(11, color: C.hint)),
               InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: () =>
-                    showPasswordSheet(context, title: 'Change password'),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) =>
+                        const CreatePasswordScreen(title: 'Change password'))),
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 14),

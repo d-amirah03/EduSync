@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'theme.dart';
-import 'app_state.dart';
+import '../../core/theme.dart';
+import '../../state/app_state.dart';
 
 const _days = [
   'Monday',

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'theme.dart';
-import 'station.dart';
-import 'main.dart' show LoginScreen;
+import '../../core/theme.dart';
+import '../staff/station_screen.dart';
+import '../auth/login_screen.dart';
 
 // ---------- shared desktop widgets ----------
 

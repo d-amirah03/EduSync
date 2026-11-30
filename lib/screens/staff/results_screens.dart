@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'theme.dart';
-import 'teacher.dart';
+import '../../core/theme.dart';
+import 'teacher_screens.dart';
 
 void _home(BuildContext c) => Navigator.of(c).popUntil((r) => r.isFirst);
 void _back(BuildContext c) => Navigator.of(c).pop();

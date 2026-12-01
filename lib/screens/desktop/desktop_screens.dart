@@ -470,9 +470,7 @@ class _DeskDashboardState extends State<DeskDashboard> {
         listenable: app,
         builder: (context, _) {
           final staff = app.staff;
-          final rows = staff
-              .where((s) => s.name.toLowerCase().contains(q.toLowerCase()))
-              .toList();
+          final rows = staff.where((s) => prefixNameMatch(s.name, q)).toList();
           final presentCount = staff.where((s) => s.checkIn != '-').length;
           final lateCount =
               staff.where((s) => s.attendanceStatus == 'Late').length;

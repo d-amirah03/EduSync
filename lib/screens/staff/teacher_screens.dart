@@ -5,6 +5,26 @@ import 'results_screens.dart';
 import '../auth/login_screen.dart';
 import '../auth/account_screens.dart';
 
+/// Short date used on the staff screens, e.g. "Mon 12 Oct".
+String shortDate(DateTime d) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec'
+  ];
+  return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
+}
+
 class TeacherShell extends StatefulWidget {
   const TeacherShell({super.key});
   @override
@@ -53,7 +73,7 @@ class TeacherHome extends StatelessWidget {
 
           return PageBody(children: [
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Mon, 12 Oct', style: ts(12, color: C.muted)),
+              Text(shortDate(DateTime.now()), style: ts(12, color: C.muted)),
               const SizedBox(height: 2),
               Text(
                   akp
@@ -330,7 +350,8 @@ class TeacherHistory extends StatelessWidget {
               ]),
               Column(children: [
                 if (today != null)
-                  LineRow('Mon 12 Oct', today, rightColor: todayColor),
+                  LineRow(shortDate(DateTime.now()), today,
+                      rightColor: todayColor),
                 LineRow('Fri 9 Oct', '7:05 AM - 1:00 PM', rightColor: C.red),
                 const LineRow('Thu 8 Oct', '6:40 AM - 1:02 PM'),
                 LineRow('Wed 7 Oct', '6:48 AM - 12:30 PM', rightColor: C.red),

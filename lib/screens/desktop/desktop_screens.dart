@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../staff/station_screen.dart';
 import '../auth/login_screen.dart';
+import '../../state/app_state.dart';
 
 // ---------- shared desktop widgets ----------
 class DeskButton extends StatelessWidget {
@@ -419,7 +420,7 @@ class _DesktopShellState extends State<DesktopShell> {
                       Text('School administrator',
                           style: ts(13, w: FontWeight.w500),
                           overflow: TextOverflow.ellipsis),
-                      Text('Sekolah Kebangsaan Paya Mebi',
+                      Text(app.schoolName,
                           style: ts(10, color: C.muted),
                           overflow: TextOverflow.ellipsis),
                     ]),

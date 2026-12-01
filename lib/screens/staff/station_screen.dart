@@ -86,8 +86,7 @@ class _StationScreenState extends State<StationScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Sekolah Kebangsaan Paya Mebi',
-              style: ts(wide ? 18 : 15, color: C.muted)),
+          Text(app.schoolName, style: ts(wide ? 18 : 15, color: C.muted)),
           const SizedBox(height: 10),
           Text(fmtTime(now), style: ts(wide ? 72 : 48, w: FontWeight.w600)),
           const SizedBox(height: 10),

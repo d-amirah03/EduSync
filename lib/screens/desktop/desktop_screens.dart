@@ -4,7 +4,6 @@ import '../staff/station_screen.dart';
 import '../auth/login_screen.dart';
 
 // ---------- shared desktop widgets ----------
-
 class DeskButton extends StatelessWidget {
   final String label;
   final IconData? icon;

@@ -484,7 +484,7 @@ class _DeskDashboardState extends State<DeskDashboard> {
         .toList();
     return DeskPage(
       title: "Today's attendance",
-      sub: 'Monday, 12 October 2026 - updates live',
+      sub: '${fmtDate(DateTime.now())} - updates live',
       actions: [
         DeskButton('Export PDF', icon: Icons.download, onTap: widget.onExport)
       ],

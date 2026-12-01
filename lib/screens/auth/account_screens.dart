@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
+import 'login_screen.dart';
 
 // ---------- R2-B1: Language Screen ----------
 
@@ -141,28 +142,295 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
               TextField(
                 obscureText: hide1,
                 onChanged: (v) => setState(() => pwd = v),
-                decoration: const InputDecoration(
-                  hintText: 'Enter a new password',
+                decoration: InputDecoration(
+                  hintText: 'Enter new password',
+                  hintStyle: ts(14, color: C.hint),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                        hide1
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 18,
+                        color: C.muted),
+                    onPressed: () => setState(() => hide1 = !hide1),
+                  ),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                          color: pwd.isEmpty
+                              ? C.line
+                              : (strong ? C.green : C.red))),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: strong ? C.green : C.blue)),
                 ),
               ),
               const SizedBox(height: 10),
+              Row(children: [
+                for (var idx = 0; idx < 5; idx++) ...[
+                  Expanded(
+                    child: Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color:
+                            idx < score ? (strong ? C.green : C.red) : C.line,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  if (idx < 4) const SizedBox(width: 4),
+                ],
+              ]),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Password strength', style: ts(12, color: C.muted)),
+                  Text(
+                    pwd.isEmpty ? '-' : (strong ? 'Strong' : 'Weak'),
+                    style: ts(12,
+                        w: FontWeight.w600,
+                        color:
+                            pwd.isEmpty ? C.muted : (strong ? C.green : C.red)),
+                  ),
+                ],
+              ),
+            ]),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                  color: C.surface, borderRadius: BorderRadius.circular(12)),
+              child: Column(
+                children: gap([
+                  _rule(hasLen, 'At least 8 characters'),
+                  _rule(hasUpper, 'A-Z (a capital letter)'),
+                  _rule(hasLower, 'a-z (a small letter)'),
+                  _rule(hasDigit, '0-9 (a number)'),
+                  _rule(hasSpec, 'A special character, for example ! @ # \$ %'),
+                ], 8),
+              ),
+            ),
+            if (pwd.isNotEmpty)
+              NoteBox(
+                strong ? Icons.check_circle_outline : Icons.error_outline,
+                strong
+                    ? 'This password meets all rules.'
+                    : 'This password is too weak. Add the missing items to continue.',
+                fg: strong ? C.green : C.red,
+                bg: strong ? C.greenBg : C.redBg,
+              ),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Confirm password', style: ts(12, color: C.muted)),
               const SizedBox(height: 6),
               TextField(
                 obscureText: hide2,
                 onChanged: (v) => setState(() => confirm = v),
-                decoration: const InputDecoration(
-                  hintText: 'Enter the password again',
+                decoration: InputDecoration(
+                  hintText: 'Re-enter password',
+                  hintStyle: ts(14, color: C.hint),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                        hide2
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 18,
+                        color: C.muted),
+                    onPressed: () => setState(() => hide2 = !hide2),
+                  ),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: C.line)),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: C.blue)),
                 ),
               ),
             ]),
-            const SizedBox(height: 8),
-            _rule(hasLen, 'At least 8 characters'),
-            _rule(hasUpper, 'At least one uppercase letter'),
-            _rule(hasLower, 'At least one lowercase letter'),
-            _rule(hasDigit, 'At least one number'),
-            _rule(hasSpec, 'At least one special character'),
           ],
         ),
       );
+}
+
+// ---------- R2-E1: Account Screen (shared by Admin, Teacher & AKP) ----------
+
+class AccountScreen extends StatelessWidget {
+  final bool showBack;
+  const AccountScreen({super.key, this.showBack = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final body = ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final isAdmin = app.isAdmin;
+        final isAkp = app.isAkp;
+        final initials = isAdmin ? 'SA' : (isAkp ? 'EH' : 'CZ');
+        final name = isAdmin
+            ? 'School administrator'
+            : (isAkp ? 'En. Hafiz' : 'Cikgu Zanibah');
+        final subtitle = isAdmin
+            ? app.schoolName
+            : (isAkp ? 'Support staff (AKP)' : 'Teacher');
+
+        return PageBody(
+          footer: [
+            AppButton('Sign out',
+                outlined: true,
+                onTap: () => Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (r) => false)),
+          ],
+          children: [
+            if (showBack)
+              const BackHeader('Account')
+            else
+              Text('Account', style: ts(20, w: FontWeight.w600)),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                  color: C.surface, borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration:
+                      BoxDecoration(color: C.blueBg, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Text(initials,
+                      style: ts(16, w: FontWeight.w600, color: C.blue)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: ts(15, w: FontWeight.w600)),
+                      Text(subtitle, style: ts(12, color: C.muted)),
+                    ],
+                  ),
+                ),
+              ]),
+            ),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const LanguageScreen())),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                decoration: BoxDecoration(
+                  border: Border.all(color: C.line),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(children: [
+                  Icon(Icons.language, size: 18, color: C.ink),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child:
+                          Text('Language', style: ts(14, w: FontWeight.w500))),
+                  Text(app.language, style: ts(13, color: C.muted)),
+                  const SizedBox(width: 4),
+                  Icon(Icons.chevron_right, size: 18, color: C.muted),
+                ]),
+              ),
+            ),
+            Text('Email accounts',
+                style: ts(13, w: FontWeight.w500, color: C.muted)),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                border: Border.all(color: C.line),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!isAkp) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('DELIMa ID (main)',
+                            style: ts(13, w: FontWeight.w500)),
+                        Pill('Verified', fg: C.green, bg: C.greenBg),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                        isAdmin
+                            ? 'admin.skpm@moe-dl.edu.my'
+                            : 'zanibah@moe-dl.edu.my',
+                        style: ts(12, color: C.muted)),
+                    Divider(height: 20, color: C.line),
+                  ],
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Personal email', style: ts(13, w: FontWeight.w500)),
+                      Pill(isAkp ? 'Verified' : 'Pending',
+                          fg: isAkp ? C.green : C.amber,
+                          bg: isAkp ? C.greenBg : C.amberBg),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                      isAdmin
+                          ? 'pkp.payamebi@gmail.com'
+                          : (isAkp
+                              ? 'hafiz.it@gmail.com'
+                              : 'zanibah.kawi@gmail.com'),
+                      style: ts(12, color: C.muted)),
+                ],
+              ),
+            ),
+            Text(
+                'You can sign in with either email. If you cannot use DELIMa, ask your admin to verify your personal email.',
+                style: ts(11, color: C.hint)),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) =>
+                      const CreatePasswordScreen(title: 'Change password'))),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                decoration: BoxDecoration(
+                  border: Border.all(color: C.line),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(children: [
+                  Icon(Icons.lock_outline, size: 18, color: C.ink),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: Text('Change password',
+                          style: ts(14, w: FontWeight.w500))),
+                  Icon(Icons.chevron_right, size: 18, color: C.muted),
+                ]),
+              ),
+            ),
+            Text('Appearance',
+                style: ts(13, w: FontWeight.w500, color: C.muted)),
+            const ThemeChips(),
+            if (!isAdmin) ...[
+              Text('Demo controls',
+                  style: ts(13, w: FontWeight.w500, color: C.muted)),
+              AppButton('Reset to mockup state', outlined: true, onTap: () {
+                app.resetToMockup();
+                toast(context, 'Reset: checked in ${app.checkIn}');
+              }),
+              AppButton('Start a new day (not checked in)', outlined: true,
+                  onTap: () {
+                app.newDay();
+                toast(context, 'New day: scan to check in');
+              }),
+            ],
+          ],
+        );
+      },
+    );
+    return showBack ? Screen(child: body) : body;
+  }
 }

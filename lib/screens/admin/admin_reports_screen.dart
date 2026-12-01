@@ -388,12 +388,17 @@ class _AdminReportsState extends State<AdminReports> {
               decoration: InputDecoration(
                 hintText: 'Filter prefix (name, STF-1, STF-2, Teacher, AKP)...',
                 hintStyle: ts(13, color: C.hint),
-                prefixIcon:
-                    Icon(Icons.filter_alt_outlined, size: 20, color: C.muted),
+                prefixIcon: Icon(
+                  Icons.filter_alt_outlined,
+                  size: 20,
+                  color: C.muted,
+                ),
                 filled: true,
                 fillColor: C.surface,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: C.line),

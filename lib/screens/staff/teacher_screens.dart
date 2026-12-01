@@ -49,7 +49,7 @@ class TeacherHome extends StatelessWidget {
               : (!outDone ? 'Scan to check out' : 'All done for today');
           final reminderText = akp
               ? "Reminder at ${app.akpEarlyStr} if you haven't scanned"
-              : "Reminder at 12:40 PM if you haven't scanned";
+              : "Reminder at ${app.teacherEarlyStr} if you haven't scanned";
 
           return PageBody(children: [
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

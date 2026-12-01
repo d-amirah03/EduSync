@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="860" viewBox="0 0 1600 860" font-family="Arial, Helvetica, sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<rect width="1600" height="860" fill="#fff"/>
+<rect x="340" y="60" width="400" height="700" rx="10" fill="#FAFAF8" stroke="#9A9893" stroke-width="1.5"/>
+<text x="354" y="86" font-size="16" font-weight="bold" fill="#2C2C2A">Flutter client (one codebase)</text>
+<text x="354" y="104" font-size="13" fill="#5F5E5A">Staff app (Android) and admin dashboard (web)</text>
+<rect x="860" y="60" width="410" height="700" rx="10" fill="#FAFAF8" stroke="#9A9893" stroke-width="1.5"/>
+<text x="874" y="86" font-size="16" font-weight="bold" fill="#2C2C2A">Supabase backend</text>
+<rect x="1300" y="560" width="270" height="200" rx="10" fill="#FAFAF8" stroke="#9A9893" stroke-width="1.5"/>
+<text x="1314" y="586" font-size="16" font-weight="bold" fill="#2C2C2A">External AI providers</text>
+<rect x="40" y="110" width="260" height="130" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="1.8"/>
+<text x="170.0" y="151.5" text-anchor="middle" font-size="15" font-weight="bold" fill="#412402">QR Display Station</text>
+<text x="170.0" y="170.5" text-anchor="middle" font-size="13" fill="#412402">School PC, tablet or TV</text>
+<text x="170.0" y="189.5" text-anchor="middle" font-size="13" fill="#412402">StationScreen</text>
+<text x="170.0" y="208.5" text-anchor="middle" font-size="13" fill="#412402">QrTokenGenerator</text>
+<rect x="390" y="120" width="320" height="120" rx="6" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.8"/>
+<text x="550.0" y="166.0" text-anchor="middle" font-size="15" font-weight="bold" fill="#0C447C">Presentation layer</text>
+<text x="550.0" y="185.0" text-anchor="middle" font-size="13" fill="#0C447C">lib/screens/</text>
+<text x="550.0" y="204.0" text-anchor="middle" font-size="13" fill="#0C447C">lib/core/theme.dart</text>
+<rect x="390" y="330" width="320" height="130" rx="6" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.8"/>
+<text x="550.0" y="371.5" text-anchor="middle" font-size="15" font-weight="bold" fill="#0C447C">State layer</text>
+<text x="550.0" y="390.5" text-anchor="middle" font-size="13" fill="#0C447C">AppState (ChangeNotifier)</text>
+<text x="550.0" y="409.5" text-anchor="middle" font-size="13" fill="#0C447C">provided with Provider</text>
+<text x="550.0" y="428.5" text-anchor="middle" font-size="13" fill="#0C447C">lib/state/app_state.dart</text>
+<rect x="390" y="560" width="320" height="170" rx="6" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.8"/>
+<text x="550.0" y="621.5" text-anchor="middle" font-size="15" font-weight="bold" fill="#0C447C">Service layer</text>
+<text x="550.0" y="640.5" text-anchor="middle" font-size="13" fill="#0C447C">lib/services/</text>
+<text x="550.0" y="659.5" text-anchor="middle" font-size="13" fill="#0C447C">AuthService, AttendanceService,</text>
+<text x="550.0" y="678.5" text-anchor="middle" font-size="13" fill="#0C447C">OfflineQueue, AiSummaryService</text>
+<rect x="890" y="110" width="160" height="60" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.8"/>
+<text x="970.0" y="145.0" text-anchor="middle" font-size="15" font-weight="bold" fill="#04342C">Supabase Auth</text>
+<rect x="890" y="225" width="160" height="90" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.8"/>
+<text x="970.0" y="265.5" text-anchor="middle" font-size="15" font-weight="bold" fill="#04342C">Scan-verification</text>
+<text x="970.0" y="284.5" text-anchor="middle" font-size="13" fill="#04342C">Edge Function</text>
+<rect x="890" y="420" width="160" height="60" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.8"/>
+<text x="970.0" y="455.0" text-anchor="middle" font-size="15" font-weight="bold" fill="#04342C">Realtime</text>
+<rect x="890" y="620" width="160" height="80" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.8"/>
+<text x="970.0" y="655.5" text-anchor="middle" font-size="15" font-weight="bold" fill="#04342C">AI summary</text>
+<text x="970.0" y="674.5" text-anchor="middle" font-size="13" fill="#04342C">Edge Function</text>
+<path d="M1090,229 A75.0,14 0 0 1 1240,229 L1240,321 A75.0,14 0 0 1 1090,321 Z" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.8"/>
+<path d="M1090,229 A75.0,14 0 0 0 1240,229" fill="none" stroke="#0F6E56" stroke-width="1.8"/>
+<text x="1165.0" y="269.0" text-anchor="middle" font-size="15" font-weight="bold" fill="#04342C">PostgreSQL</text>
+<text x="1165.0" y="288.0" text-anchor="middle" font-size="13" fill="#04342C">with RLS</text>
+<text x="1165.0" y="307.0" text-anchor="middle" font-size="13" fill="#04342C">8 tables</text>
+<rect x="1320" y="595" width="230" height="60" rx="6" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.8"/>
+<text x="1435.0" y="620.5" text-anchor="middle" font-size="15" font-weight="bold" fill="#26215C">Gemini Flash API</text>
+<text x="1435.0" y="639.5" text-anchor="middle" font-size="13" fill="#26215C">primary</text>
+<rect x="1320" y="685" width="230" height="60" rx="6" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.8"/>
+<text x="1435.0" y="710.5" text-anchor="middle" font-size="15" font-weight="bold" fill="#26215C">OpenRouter API</text>
+<text x="1435.0" y="729.5" text-anchor="middle" font-size="13" fill="#26215C">backup</text>
+<path d="M300,175 L388,175" fill="none" stroke="#333" stroke-width="1.8" stroke-dasharray="7,5" marker-end="url(#ar)"/>
+<rect x="331.8" y="148" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="344.0" y="163" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A3</text>
+<path d="M550,240 L550,328" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="537.8" y="276" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="550.0" y="291" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A1</text>
+<path d="M550,460 L550,558" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="537.8" y="501" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="550.0" y="516" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A2</text>
+<path d="M710,580 L760,580 L760,140 L888,140" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="811.8" y="118" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="824.0" y="133" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A4</text>
+<path d="M710,605 L785,605 L785,255 L888,255" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="823.8" y="233" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="836.0" y="248" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A5</text>
+<path d="M710,630 L810,630 L810,290 L888,290" fill="none" stroke="#333" stroke-width="1.8" stroke-dasharray="7,5" marker-end="url(#ar)"/>
+<rect x="836.8" y="292" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="849.0" y="307" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A6</text>
+<path d="M890,450 L835,450 L835,655 L712,655" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="849.8" y="428" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="862.0" y="443" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A8</text>
+<path d="M710,690 L850,690 L850,660 L888,660" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="767.8" y="692" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="780.0" y="707" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A9</text>
+<path d="M1050,270 L1088,270" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="1056.8" y="244" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1069.0" y="259" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A7</text>
+<path d="M1165,335 L1165,450 L1052,450" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="1152.8" y="381" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1165.0" y="396" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A8</text>
+<path d="M1050,640 L1215,640 L1215,337" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="1202.8" y="506" width="24.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1215.0" y="521" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A7</text>
+<path d="M1050,670 L1280,670 L1280,625 L1318,625" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#ar)"/>
+<rect x="1144.2" y="648" width="31.6" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1160.0" y="663" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A10</text>
+<path d="M1050,690 L1295,690 L1295,715 L1318,715" fill="none" stroke="#333" stroke-width="1.8" stroke-dasharray="7,5" marker-end="url(#ar)"/>
+<rect x="1111.8" y="692" width="96.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1160.0" y="707" text-anchor="middle" font-size="13" font-weight="bold" fill="#0C447C">A10 fallback</text>
+<rect x="40" y="788" width="22" height="16" rx="3" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.5"/>
+<text x="70" y="801" font-size="13" fill="#2C2C2A">Flutter client layer</text>
+<rect x="240" y="788" width="22" height="16" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.5"/>
+<text x="270" y="801" font-size="13" fill="#2C2C2A">Supabase service</text>
+<rect x="440" y="788" width="22" height="16" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.5"/>
+<text x="470" y="801" font-size="13" fill="#2C2C2A">External AI API</text>
+<rect x="640" y="788" width="22" height="16" rx="3" fill="#FAEEDA" stroke="#854F0B" stroke-width="1.5"/>
+<text x="670" y="801" font-size="13" fill="#2C2C2A">Hardware device</text>
+<path d="M840,796 L880,796" stroke="#333" stroke-width="1.8"/><text x="888" y="801" font-size="13" fill="#2C2C2A">Always used</text>
+<path d="M990,796 L1030,796" stroke="#333" stroke-width="1.8" stroke-dasharray="7,5"/><text x="1038" y="801" font-size="13" fill="#2C2C2A">Optical, offline or fallback only</text>
+<text x="40" y="836" font-size="12" fill="#5F5E5A">A1 to A10 are explained in Table 2.1a. API keys stay in Edge Function secrets; only coded staff IDs reach the AI providers.</text>
+</svg>

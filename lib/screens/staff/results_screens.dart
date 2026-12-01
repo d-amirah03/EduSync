@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'teacher_screens.dart';
+import 'station_screen.dart';
 
 void _home(BuildContext c) => Navigator.of(c).popUntil((r) => r.isFirst);
 void _back(BuildContext c) => Navigator.of(c).pop();
@@ -122,7 +123,8 @@ class ReminderNotificationScreen extends StatelessWidget {
           const BackHeader('Reminder'),
           const SizedBox(height: 8),
           Center(
-              child: Text('Monday, 12 October', style: ts(16, color: C.muted))),
+              child:
+                  Text(fmtDate(DateTime.now()), style: ts(16, color: C.muted))),
           InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: () => Navigator.of(context).pushReplacement(
@@ -156,7 +158,7 @@ class ReminderNotificationScreen extends StatelessWidget {
                         style: ts(14, w: FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(
-                        'Scan the QR code at the admin office before you leave.',
+                        'Scan the QR code at the attendance station before you leave.',
                         style: ts(13, color: C.muted)),
                   ]),
             ),

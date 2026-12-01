@@ -450,12 +450,6 @@ class _DesktopShellState extends State<DesktopShell> {
 }
 
 // ---------- D2 dashboard ----------
-
-class _Att {
-  final String name, inT, outT, loc, status;
-  const _Att(this.name, this.inT, this.outT, this.loc, this.status);
-}
-
 class DeskDashboard extends StatefulWidget {
   final VoidCallback onExport;
   const DeskDashboard({super.key, required this.onExport});
@@ -466,91 +460,98 @@ class DeskDashboard extends StatefulWidget {
 class _DeskDashboardState extends State<DeskDashboard> {
   String q = '';
   String day = 'Today';
-  static const v = 'Verified (within 50 m)';
-  static const data = [
-    _Att('Cikgu Hafiz', '7:05 AM', '-', v, 'Late'),
-    _Att('Cikgu Mei Ling', '6:58 AM', '-', v, 'Late'),
-    _Att('Cikgu Daud', '6:44 AM', '12:30 PM', v, 'Left early'),
-    _Att('Cikgu Aina', '6:42 AM', '-', v, 'On time'),
-    _Att('Cikgu Ramli', '6:35 AM', '-', v, 'On time'),
-    _Att('Cikgu Siti', '6:31 AM', '-', v, 'On time'),
-    _Att('Cikgu Jamal', '-', '-', '-', 'Absent'),
-  ];
+
+  /// Late arrivals and early departures are shown in red (FR-09).
+  static bool _isViolation(String status) =>
+      status == 'Late' || status == 'Left early';
 
   @override
-  Widget build(BuildContext context) {
-    final rows = data
-        .where((a) => a.name.toLowerCase().contains(q.toLowerCase()))
-        .toList();
-    return DeskPage(
-      title: "Today's attendance",
-      sub: '${fmtDate(DateTime.now())} - updates live',
-      actions: [
-        DeskButton('Export PDF', icon: Icons.download, onTap: widget.onExport)
-      ],
-      children: [
-        const Row(children: [
-          Expanded(child: _BigStat('Present', '38')),
-          SizedBox(width: 16),
-          Expanded(child: _BigStat('Late (after 6:50 AM)', '4', danger: true)),
-          SizedBox(width: 16),
-          Expanded(
-              child:
-                  _BigStat('Left early (before 12:50 PM)', '1', danger: true)),
-          SizedBox(width: 16),
-          Expanded(child: _BigStat('Absent', '2')),
-        ]),
-        Row(children: [
-          SizedBox(
-              width: 320,
-              child: TextField(
-                  onChanged: (s) => setState(() => q = s),
-                  decoration: searchDec())),
-          const SizedBox(width: 12),
-          SizedBox(
-              width: 130,
-              child: PickerField(
-                  value: day,
-                  options: const ['Today', 'Yesterday'],
-                  onChanged: (s) {
-                    setState(() => day = s);
-                    if (s != 'Today') {
-                      toast(context, 'Sample data is only available for today');
-                    }
-                  })),
-        ]),
-        DeskTable(
-          heads: const [
-            'Teacher',
-            'Check-in',
-            'Check-out',
-            'Location',
-            'Status'
-          ],
-          flex: const [28, 16, 16, 24, 28],
-          rows: [
-            for (final a in rows)
-              DeskRow([
-                cellText(a.name),
-                cellText(a.inT,
-                    c: a.status == 'Late' || a.status == 'Left early'
-                        ? C.red
-                        : C.ink),
-                cellText(a.outT),
-                cellText(a.loc),
-                statusPill(a.status),
-              ],
-                  bg: a.status == 'Late' || a.status == 'Left early'
-                      ? C.redBg
-                      : null),
-          ],
-        ),
-        Text(
-            'Red marks a late arrival (after 6:50 AM) or an early departure (before 12:50 PM). Sample data.',
-            style: ts(12, color: C.hint)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final staff = app.staff;
+          final rows = staff
+              .where((s) => s.name.toLowerCase().contains(q.toLowerCase()))
+              .toList();
+          final presentCount = staff.where((s) => s.checkIn != '-').length;
+          final lateCount =
+              staff.where((s) => s.attendanceStatus == 'Late').length;
+          final earlyCount =
+              staff.where((s) => s.attendanceStatus == 'Left early').length;
+          final absentCount =
+              staff.where((s) => s.attendanceStatus == 'Absent').length;
+          return DeskPage(
+            title: "Today's attendance",
+            sub: '${fmtDate(DateTime.now())} - updates live',
+            actions: [
+              DeskButton('Export PDF',
+                  icon: Icons.download, onTap: widget.onExport)
+            ],
+            children: [
+              Row(children: [
+                Expanded(child: _BigStat('Present', '$presentCount')),
+                const SizedBox(width: 16),
+                Expanded(child: _BigStat('Late', '$lateCount', danger: true)),
+                const SizedBox(width: 16),
+                Expanded(
+                    child: _BigStat('Left early', '$earlyCount', danger: true)),
+                const SizedBox(width: 16),
+                Expanded(child: _BigStat('Absent', '$absentCount')),
+              ]),
+              Row(children: [
+                SizedBox(
+                    width: 320,
+                    child: TextField(
+                        onChanged: (s) => setState(() => q = s),
+                        decoration: searchDec())),
+                const SizedBox(width: 12),
+                SizedBox(
+                    width: 130,
+                    child: PickerField(
+                        value: day,
+                        options: const ['Today', 'Yesterday'],
+                        onChanged: (s) {
+                          setState(() => day = s);
+                          if (s != 'Today') {
+                            toast(context,
+                                'Sample data is only available for today');
+                          }
+                        })),
+              ]),
+              DeskTable(
+                heads: const [
+                  'Name',
+                  'Role',
+                  'Check-in',
+                  'Check-out',
+                  'Location',
+                  'Status'
+                ],
+                flex: const [24, 14, 14, 14, 20, 14],
+                rows: [
+                  for (final s in rows)
+                    DeskRow([
+                      cellText(s.name),
+                      cellText(s.role == UserRole.akp
+                          ? 'AKP (${s.akpCategory ?? '-'})'
+                          : 'Teacher'),
+                      cellText(s.checkIn,
+                          c: _isViolation(s.attendanceStatus) ? C.red : C.ink),
+                      cellText(s.checkOut),
+                      cellText(s.location),
+                      statusPill(s.attendanceStatus),
+                    ], bg: _isViolation(s.attendanceStatus) ? C.redBg : null),
+                ],
+              ),
+              Text(
+                  "Red marks a late arrival or early departure using each role's rules: "
+                  'teachers ${app.teacherLateStr} / ${app.teacherEarlyStr}, '
+                  'AKP staff ${app.akpLateStr} / ${app.akpEarlyStr}. Sample data.',
+                  style: ts(12, color: C.hint)),
+            ],
+          );
+        },
+      );
 }
 
 class _BigStat extends StatelessWidget {

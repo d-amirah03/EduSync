@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'teacher_screens.dart';
 import 'station_screen.dart';
+import '../../state/app_state.dart';
 
 void _home(BuildContext c) => Navigator.of(c).popUntil((r) => r.isFirst);
 void _back(BuildContext c) => Navigator.of(c).pop();
@@ -67,8 +68,10 @@ Widget checkedInResult({required bool late}) => ResultScreen(
       fg: late ? C.red : C.green,
       bg: late ? C.redBg : C.greenBg,
       title: late ? 'Checked in late' : 'Checked in',
-      time: late ? '7:05 AM' : '6:42 AM',
-      badge: late ? 'Late: after 6:50 AM' : 'On time',
+      time: app.checkIn,
+      badge: late
+          ? 'Late: after ${app.isAkp ? app.akpLateStr : app.teacherLateStr}'
+          : 'On time',
       badgeFg: late ? C.red : C.green,
       badgeBg: late ? C.redBg : C.greenBg,
       body: late

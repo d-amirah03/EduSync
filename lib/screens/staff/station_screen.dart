@@ -28,6 +28,9 @@ const _months = [
   'December'
 ];
 
+/// Formats [d] as a 12-hour clock time, e.g. "6:42 AM", for the station clock.
+/// Formats [d] as a full date, e.g. "Tuesday, 1 December 2026".
+
 String fmtTime(DateTime d) {
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
   final m = d.minute.toString().padLeft(2, '0');
@@ -36,6 +39,12 @@ String fmtTime(DateTime d) {
 
 String fmtDate(DateTime d) =>
     '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';
+
+/// Full-screen QR Display Station (UI-09, FR-03).
+///
+/// Shows the school name, a live clock and a QR code that changes every
+/// [AppState.qrRefreshSeconds] (3 to 5 s), so a screenshot of an old code
+/// cannot be reused for proxy attendance.
 
 class StationScreen extends StatefulWidget {
   const StationScreen({super.key});
@@ -168,6 +177,11 @@ class _StationScreenState extends State<StationScreen> {
         ),
       );
 }
+
+/// Draws a placeholder QR-style pattern from [seed].
+///
+/// Prototype only: the pattern is random and cannot be scanned. In M3 it is
+/// replaced by a real QR code of the rotating HMAC token (SDS Section 2.1).
 
 class QrPainter extends CustomPainter {
   final int seed;

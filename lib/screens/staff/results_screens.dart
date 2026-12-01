@@ -7,6 +7,8 @@ import '../../state/app_state.dart';
 void _home(BuildContext c) => Navigator.of(c).popUntil((r) => r.isFirst);
 void _back(BuildContext c) => Navigator.of(c).pop();
 
+/// Full-screen result shown after a scan (UI-04): an icon, title, optional
+/// time and badge, explanation text and one action button.
 class ResultScreen extends StatelessWidget {
   final IconData icon;
   final Color fg;
@@ -63,6 +65,8 @@ class ResultScreen extends StatelessWidget {
       );
 }
 
+/// Result for a recorded check-in; [late] shows the red "Checked in late"
+/// version with the role's cut-off time (FR-05, FR-07).
 Widget checkedInResult({required bool late}) => ResultScreen(
       icon: late ? Icons.schedule : Icons.check,
       fg: late ? C.red : C.green,
@@ -81,6 +85,7 @@ Widget checkedInResult({required bool late}) => ResultScreen(
       onTap: _home,
     );
 
+/// Result when the scanned QR token has expired (FR-03).
 Widget expiredResult() => ResultScreen(
       icon: Icons.refresh,
       fg: C.amber,
@@ -92,6 +97,7 @@ Widget expiredResult() => ResultScreen(
       onTap: _back,
     );
 
+/// Result when the phone is outside the 50 m school radius (FR-04).
 Widget farResult() => ResultScreen(
       icon: Icons.place_outlined,
       fg: C.red,
@@ -103,6 +109,8 @@ Widget farResult() => ResultScreen(
       onTap: _back,
     );
 
+/// Result when the scan was saved on the phone with no signal; [time] is
+/// the capture time used later for late and early checks (NFR-06).
 Widget offlineResult(String time) => ResultScreen(
       icon: Icons.cloud_outlined,
       fg: C.blue,
@@ -118,6 +126,8 @@ Widget offlineResult(String time) => ResultScreen(
       onTap: _home,
     );
 
+/// Mock of the scan-out reminder notification (UC-16); tapping it opens the
+/// check-out scanner.
 class ReminderNotificationScreen extends StatelessWidget {
   const ReminderNotificationScreen({super.key});
   @override

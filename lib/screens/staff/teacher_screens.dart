@@ -25,6 +25,9 @@ String shortDate(DateTime d) {
   return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
 }
 
+/// Staff home screen (UI-02): today's check-in and check-out status and the
+/// main Scan button (FR-01, FR-02). Rebuilds from [AppState] after each scan.
+
 class TeacherShell extends StatefulWidget {
   const TeacherShell({super.key});
   @override
@@ -316,6 +319,9 @@ class _ScanScreenState extends State<ScanScreen> {
       );
 }
 
+/// Personal attendance history (UI-06, FR-11) with this month's late and
+/// early-leave counts. Red rows mark late arrivals or early departures.
+
 class TeacherHistory extends StatelessWidget {
   const TeacherHistory({super.key});
   @override
@@ -365,6 +371,9 @@ class TeacherHistory extends StatelessWidget {
       );
 }
 
+/// Monthly personal record with flagged days and PDF export or print
+/// (UI-06, FR-11, FR-12).
+
 class MyRecordScreen extends StatelessWidget {
   const MyRecordScreen({super.key});
   @override
@@ -407,6 +416,7 @@ class MyRecordScreen extends StatelessWidget {
       );
 }
 
+/// Profile tab (UI-05): account details and sign out.
 class TeacherProfile extends StatelessWidget {
   const TeacherProfile({super.key});
   @override

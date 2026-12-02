@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import 'results_screens.dart';
-import '../auth/login_screen.dart';
 import '../auth/account_screens.dart';
 import '../admin/print_screens.dart';
 
@@ -44,7 +43,7 @@ class _TeacherShellState extends State<TeacherShell> {
           child: IndexedStack(index: i, children: const [
             TeacherHome(),
             TeacherHistory(),
-            TeacherProfile()
+            AccountScreen(showBack: false),
           ]),
         ),
         bottomNavigationBar: BottomNav(
@@ -461,162 +460,4 @@ class MyRecordScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Profile tab (UI-05): account details and sign out.
-class TeacherProfile extends StatelessWidget {
-  const TeacherProfile({super.key});
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: app,
-        builder: (context, _) {
-          final akp = app.isAkp;
-          return PageBody(
-            footer: [
-              AppButton('Sign out',
-                  outlined: true,
-                  onTap: () => Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (r) => false)),
-            ],
-            children: [
-              Text('Account', style: ts(20, w: FontWeight.w600)),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                    color: C.surface, borderRadius: BorderRadius.circular(12)),
-                child: Row(children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration:
-                        BoxDecoration(color: C.blueBg, shape: BoxShape.circle),
-                    alignment: Alignment.center,
-                    child: Text(akp ? 'EH' : 'CZ',
-                        style: ts(16, w: FontWeight.w600, color: C.blue)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(akp ? 'En. Hafiz' : 'Cikgu Zanibah',
-                            style: ts(15, w: FontWeight.w600)),
-                        Text(
-                            akp
-                                ? 'Support staff (AKP), SK Paya Mebi'
-                                : 'Teacher, SK Paya Mebi',
-                            style: ts(12, color: C.muted)),
-                      ],
-                    ),
-                  ),
-                ]),
-              ),
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LanguageScreen())),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: C.line),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(children: [
-                    Icon(Icons.language, size: 18, color: C.ink),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: Text('Language',
-                            style: ts(14, w: FontWeight.w500))),
-                    Text(app.language, style: ts(13, color: C.muted)),
-                    const SizedBox(width: 4),
-                    Icon(Icons.chevron_right, size: 18, color: C.muted),
-                  ]),
-                ),
-              ),
-              Text('Email accounts',
-                  style: ts(13, w: FontWeight.w500, color: C.muted)),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  border: Border.all(color: C.line),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!akp) ...[
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('DELIMa ID (main)',
-                              style: ts(13, w: FontWeight.w500)),
-                          Pill('Verified', fg: C.green, bg: C.greenBg),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text('zanibah@moe-dl.edu.my',
-                          style: ts(12, color: C.muted)),
-                      Divider(height: 20, color: C.line),
-                    ],
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Personal email',
-                            style: ts(13, w: FontWeight.w500)),
-                        Pill(akp ? 'Verified' : 'Pending',
-                            fg: akp ? C.green : C.amber,
-                            bg: akp ? C.greenBg : C.amberBg),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(akp ? 'hafiz.it@gmail.com' : 'zanibah.kawi@gmail.com',
-                        style: ts(12, color: C.muted)),
-                  ],
-                ),
-              ),
-              Text(
-                  'You can sign in with either email. If you cannot use DELIMa, ask your admin to verify your personal email.',
-                  style: ts(11, color: C.hint)),
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) =>
-                        const CreatePasswordScreen(title: 'Change password'))),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: C.line),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(children: [
-                    Icon(Icons.lock_outline, size: 18, color: C.ink),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: Text('Change password',
-                            style: ts(14, w: FontWeight.w500))),
-                    Icon(Icons.chevron_right, size: 18, color: C.muted),
-                  ]),
-                ),
-              ),
-              Text('Appearance',
-                  style: ts(13, w: FontWeight.w500, color: C.muted)),
-              const ThemeChips(),
-              Text('Demo controls',
-                  style: ts(13, w: FontWeight.w500, color: C.muted)),
-              AppButton('Reset to mockup state', outlined: true, onTap: () {
-                app.resetToMockup();
-                toast(context, 'Reset: checked in ${app.checkIn}');
-              }),
-              AppButton('Start a new day (not checked in)', outlined: true,
-                  onTap: () {
-                app.newDay();
-                toast(context, 'New day: scan to check in');
-              }),
-            ],
-          );
-        },
-      );
 }

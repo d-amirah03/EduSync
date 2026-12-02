@@ -68,6 +68,13 @@ class AdminHomeScreen extends StatelessWidget {
           listenable: app,
           builder: (context, _) {
             final invited = app.invitedTeacherCount;
+            final staff = app.staff;
+            final presentCount = staff.where((s) => s.checkIn != '-').length;
+            final lateCount =
+                staff.where((s) => s.attendanceStatus == 'Late').length;
+            final absentCount =
+                staff.where((s) => s.attendanceStatus == 'Absent').length;
+            final activeTeachers = app.teachers.length - invited;
 
             return PageBody(
               children: [
@@ -83,12 +90,14 @@ class AdminHomeScreen extends StatelessWidget {
                     Text(app.schoolName, style: ts(12, color: C.muted)),
                   ],
                 ),
-                const Row(children: [
-                  Expanded(child: StatCard('Present', '38')),
-                  SizedBox(width: 8),
-                  Expanded(child: StatCard('Late', '4', danger: true)),
-                  SizedBox(width: 8),
-                  Expanded(child: StatCard('Absent', '2')),
+                Row(children: [
+                  Expanded(child: StatCard('Present', '$presentCount')),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: StatCard('Late', '$lateCount',
+                          danger: lateCount > 0)),
+                  const SizedBox(width: 8),
+                  Expanded(child: StatCard('Absent', '$absentCount')),
                 ]),
                 Column(
                   children: gap([
@@ -141,7 +150,7 @@ class AdminHomeScreen extends StatelessWidget {
                       context,
                       icon: Icons.group_outlined,
                       title: 'Manage teachers',
-                      subtitle: '42 active, $invited invited',
+                      subtitle: '$activeTeachers active, $invited invited',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const AdminTeachers(showBack: true),

@@ -103,7 +103,8 @@ class DeskTable extends StatelessWidget {
   Widget _row(List<Widget> cells,
           {Color? bg, bool head = false, bool last = false}) =>
       Container(
-        height: head ? 40 : 48,
+        constraints: BoxConstraints(minHeight: head ? 40 : 48),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         decoration: BoxDecoration(
           color: bg ?? (head ? C.surface : C.bg),
           border: last ? null : Border(bottom: BorderSide(color: C.line)),
@@ -113,7 +114,7 @@ class DeskTable extends StatelessWidget {
             Expanded(
               flex: flex[i],
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Align(alignment: Alignment.centerLeft, child: cells[i]),
               ),
             ),
@@ -126,12 +127,27 @@ class DeskTable extends StatelessWidget {
             border: Border.all(color: C.line),
             borderRadius: BorderRadius.circular(12)),
         clipBehavior: Clip.antiAlias,
-        child: Column(children: [
-          _row([for (final h in heads) Text(h, style: ts(13, color: C.muted))],
-              head: true),
-          for (var i = 0; i < rows.length; i++)
-            _row(rows[i].cells, bg: rows[i].bg, last: i == rows.length - 1),
-        ]),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final minW = heads.length * 160.0;
+            final tableW = c.maxWidth < minW ? minW : c.maxWidth;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: tableW,
+                child: Column(children: [
+                  _row([
+                    for (final h in heads)
+                      Text(h, style: ts(13, color: C.muted))
+                  ], head: true),
+                  for (var i = 0; i < rows.length; i++)
+                    _row(rows[i].cells,
+                        bg: rows[i].bg, last: i == rows.length - 1),
+                ]),
+              ),
+            );
+          },
+        ),
       );
 }
 
@@ -169,7 +185,14 @@ class _IconPill extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 13, color: fg),
           const SizedBox(width: 4),
-          Text(text, style: ts(12, w: FontWeight.w500, color: fg)),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ts(12, w: FontWeight.w500, color: fg),
+            ),
+          ),
         ]),
       );
 }
@@ -245,12 +268,8 @@ class _DesktopLoginState extends State<DesktopLogin> {
 
   String? _validatePassword(String? v) {
     final value = v ?? '';
-    if (value.isEmpty) {
-      return 'Please enter your password';
-    }
-    if (value.length < 6) {
-      return 'Password must be at least 6 characters';
-    }
+    if (value.isEmpty) return 'Please enter your password';
+    if (value.length < 8) return 'Password must be at least 8 characters';
     return null;
   }
 
@@ -258,6 +277,7 @@ class _DesktopLoginState extends State<DesktopLogin> {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
+    app.setRole(UserRole.admin);
     Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const DesktopShell()));
   }

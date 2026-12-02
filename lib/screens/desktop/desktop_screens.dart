@@ -135,19 +135,43 @@ class DeskTable extends StatelessWidget {
       );
 }
 
+/// Status chip for desktop tables. Each status has an icon as well as a
+/// colour, so meaning is not shown by colour alone (FR-09, NFR-04).
 Widget statusPill(String s) {
   switch (s) {
     case 'Late':
+      return _IconPill(s, Icons.schedule, fg: C.red, bg: C.redBg);
     case 'Left early':
-      return Pill(s, fg: C.red, bg: C.redBg);
+      return _IconPill(s, Icons.logout, fg: C.red, bg: C.redBg);
     case 'On time':
     case 'Active':
-      return Pill(s, fg: C.green, bg: C.greenBg);
+      return _IconPill(s, Icons.check_circle_outline,
+          fg: C.green, bg: C.greenBg);
     case 'Invited':
-      return Pill(s, fg: C.amber, bg: C.amberBg);
+      return _IconPill(s, Icons.mail_outline, fg: C.amber, bg: C.amberBg);
     default:
-      return Pill(s, fg: C.muted, bg: C.surface);
+      return _IconPill(s, Icons.remove_circle_outline,
+          fg: C.muted, bg: C.surface);
   }
+}
+
+/// Pill with a leading icon; same size and shape as the shared [Pill].
+class _IconPill extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  final Color fg, bg;
+  const _IconPill(this.text, this.icon, {required this.fg, required this.bg});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration:
+            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 4),
+          Text(text, style: ts(12, w: FontWeight.w500, color: fg)),
+        ]),
+      );
 }
 
 InputDecoration searchDec([String hint = 'Search teachers']) => InputDecoration(

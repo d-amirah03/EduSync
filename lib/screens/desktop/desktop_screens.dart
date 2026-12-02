@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../staff/station_screen.dart';
 import '../auth/login_screen.dart';
+import '../../state/app_state.dart';
+import '../admin/admin_rules_screen.dart';
+import '../admin/print_screens.dart';
 
 // ---------- shared desktop widgets ----------
-
 class DeskButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -133,23 +135,47 @@ class DeskTable extends StatelessWidget {
       );
 }
 
+/// Status chip for desktop tables. Each status has an icon as well as a
+/// colour, so meaning is not shown by colour alone (FR-09, NFR-04).
 Widget statusPill(String s) {
   switch (s) {
     case 'Late':
+      return _IconPill(s, Icons.schedule, fg: C.red, bg: C.redBg);
     case 'Left early':
-      return Pill(s, fg: C.red, bg: C.redBg);
+      return _IconPill(s, Icons.logout, fg: C.red, bg: C.redBg);
     case 'On time':
     case 'Active':
-      return Pill(s, fg: C.green, bg: C.greenBg);
+      return _IconPill(s, Icons.check_circle_outline,
+          fg: C.green, bg: C.greenBg);
     case 'Invited':
-      return Pill(s, fg: C.amber, bg: C.amberBg);
+      return _IconPill(s, Icons.mail_outline, fg: C.amber, bg: C.amberBg);
     default:
-      return Pill(s, fg: C.muted, bg: C.surface);
+      return _IconPill(s, Icons.remove_circle_outline,
+          fg: C.muted, bg: C.surface);
   }
 }
 
-InputDecoration searchDec() => InputDecoration(
-      hintText: 'Search teachers',
+/// Pill with a leading icon; same size and shape as the shared [Pill].
+class _IconPill extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  final Color fg, bg;
+  const _IconPill(this.text, this.icon, {required this.fg, required this.bg});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration:
+            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 4),
+          Text(text, style: ts(12, w: FontWeight.w500, color: fg)),
+        ]),
+      );
+}
+
+InputDecoration searchDec([String hint = 'Search teachers']) => InputDecoration(
+      hintText: hint,
       hintStyle: ts(14, color: C.hint),
       prefixIcon: Icon(Icons.search, size: 16, color: C.muted),
       contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -355,6 +381,32 @@ class _DesktopShellState extends State<DesktopShell> {
     );
   }
 
+  /// Sidebar link that opens a full page instead of switching tabs.
+  /// Used for Attendance rules (FR-07), which is shared with the phone UI.
+  Widget _link(IconData icon, String label, Widget page) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ColoredBox(
+                    color: C.surface,
+                    child: Center(
+                      child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: page),
+                    ),
+                  ))),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              Icon(icon, size: 18, color: C.muted),
+              const SizedBox(width: 10),
+              Text(label, style: ts(14, color: C.muted)),
+            ]),
+          ),
+        ),
+      );
+
   Widget _sidebar() => Container(
         width: 240,
         decoration: BoxDecoration(
@@ -380,6 +432,8 @@ class _DesktopShellState extends State<DesktopShell> {
           _nav(1, Icons.description_outlined, 'Reports'),
           _nav(2, Icons.auto_awesome, 'AI summary'),
           _nav(3, Icons.group_outlined, 'Teachers'),
+          _nav(4, Icons.support_agent_outlined, 'Support staff'),
+          _link(Icons.rule, 'Attendance rules', const AdminRulesScreen()),
           const Spacer(),
           const Align(
               alignment: Alignment.centerLeft, child: ThemeIconButton()),
@@ -420,7 +474,7 @@ class _DesktopShellState extends State<DesktopShell> {
                       Text('School administrator',
                           style: ts(13, w: FontWeight.w500),
                           overflow: TextOverflow.ellipsis),
-                      Text('Sekolah Kebangsaan Paya Mebi',
+                      Text(app.schoolName,
                           style: ts(10, color: C.muted),
                           overflow: TextOverflow.ellipsis),
                     ]),
@@ -443,6 +497,7 @@ class _DesktopShellState extends State<DesktopShell> {
               const DeskReports(),
               const DeskAi(),
               const DeskTeachers(),
+              const DeskTeachers(role: UserRole.akp),
             ]),
           ),
         ]),
@@ -450,12 +505,6 @@ class _DesktopShellState extends State<DesktopShell> {
 }
 
 // ---------- D2 dashboard ----------
-
-class _Att {
-  final String name, inT, outT, loc, status;
-  const _Att(this.name, this.inT, this.outT, this.loc, this.status);
-}
-
 class DeskDashboard extends StatefulWidget {
   final VoidCallback onExport;
   const DeskDashboard({super.key, required this.onExport});
@@ -466,91 +515,96 @@ class DeskDashboard extends StatefulWidget {
 class _DeskDashboardState extends State<DeskDashboard> {
   String q = '';
   String day = 'Today';
-  static const v = 'Verified (within 50 m)';
-  static const data = [
-    _Att('Cikgu Hafiz', '7:05 AM', '-', v, 'Late'),
-    _Att('Cikgu Mei Ling', '6:58 AM', '-', v, 'Late'),
-    _Att('Cikgu Daud', '6:44 AM', '12:30 PM', v, 'Left early'),
-    _Att('Cikgu Aina', '6:42 AM', '-', v, 'On time'),
-    _Att('Cikgu Ramli', '6:35 AM', '-', v, 'On time'),
-    _Att('Cikgu Siti', '6:31 AM', '-', v, 'On time'),
-    _Att('Cikgu Jamal', '-', '-', '-', 'Absent'),
-  ];
+
+  /// Late arrivals and early departures are shown in red (FR-09).
+  static bool _isViolation(String status) =>
+      status == 'Late' || status == 'Left early';
 
   @override
-  Widget build(BuildContext context) {
-    final rows = data
-        .where((a) => a.name.toLowerCase().contains(q.toLowerCase()))
-        .toList();
-    return DeskPage(
-      title: "Today's attendance",
-      sub: '${fmtDate(DateTime.now())} - updates live',
-      actions: [
-        DeskButton('Export PDF', icon: Icons.download, onTap: widget.onExport)
-      ],
-      children: [
-        const Row(children: [
-          Expanded(child: _BigStat('Present', '38')),
-          SizedBox(width: 16),
-          Expanded(child: _BigStat('Late (after 6:50 AM)', '4', danger: true)),
-          SizedBox(width: 16),
-          Expanded(
-              child:
-                  _BigStat('Left early (before 12:50 PM)', '1', danger: true)),
-          SizedBox(width: 16),
-          Expanded(child: _BigStat('Absent', '2')),
-        ]),
-        Row(children: [
-          SizedBox(
-              width: 320,
-              child: TextField(
-                  onChanged: (s) => setState(() => q = s),
-                  decoration: searchDec())),
-          const SizedBox(width: 12),
-          SizedBox(
-              width: 130,
-              child: PickerField(
-                  value: day,
-                  options: const ['Today', 'Yesterday'],
-                  onChanged: (s) {
-                    setState(() => day = s);
-                    if (s != 'Today') {
-                      toast(context, 'Sample data is only available for today');
-                    }
-                  })),
-        ]),
-        DeskTable(
-          heads: const [
-            'Teacher',
-            'Check-in',
-            'Check-out',
-            'Location',
-            'Status'
-          ],
-          flex: const [28, 16, 16, 24, 28],
-          rows: [
-            for (final a in rows)
-              DeskRow([
-                cellText(a.name),
-                cellText(a.inT,
-                    c: a.status == 'Late' || a.status == 'Left early'
-                        ? C.red
-                        : C.ink),
-                cellText(a.outT),
-                cellText(a.loc),
-                statusPill(a.status),
-              ],
-                  bg: a.status == 'Late' || a.status == 'Left early'
-                      ? C.redBg
-                      : null),
-          ],
-        ),
-        Text(
-            'Red marks a late arrival (after 6:50 AM) or an early departure (before 12:50 PM). Sample data.',
-            style: ts(12, color: C.hint)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final staff = app.staff;
+          final rows = staff.where((s) => prefixNameMatch(s.name, q)).toList();
+          final presentCount = staff.where((s) => s.checkIn != '-').length;
+          final lateCount =
+              staff.where((s) => s.attendanceStatus == 'Late').length;
+          final earlyCount =
+              staff.where((s) => s.attendanceStatus == 'Left early').length;
+          final absentCount =
+              staff.where((s) => s.attendanceStatus == 'Absent').length;
+          return DeskPage(
+            title: "Today's attendance",
+            sub: '${fmtDate(DateTime.now())} - updates live',
+            actions: [
+              DeskButton('Export PDF',
+                  icon: Icons.download, onTap: widget.onExport)
+            ],
+            children: [
+              Row(children: [
+                Expanded(child: _BigStat('Present', '$presentCount')),
+                const SizedBox(width: 16),
+                Expanded(child: _BigStat('Late', '$lateCount', danger: true)),
+                const SizedBox(width: 16),
+                Expanded(
+                    child: _BigStat('Left early', '$earlyCount', danger: true)),
+                const SizedBox(width: 16),
+                Expanded(child: _BigStat('Absent', '$absentCount')),
+              ]),
+              Row(children: [
+                SizedBox(
+                    width: 320,
+                    child: TextField(
+                        onChanged: (s) => setState(() => q = s),
+                        decoration: searchDec())),
+                const SizedBox(width: 12),
+                SizedBox(
+                    width: 130,
+                    child: PickerField(
+                        value: day,
+                        options: const ['Today', 'Yesterday'],
+                        onChanged: (s) {
+                          setState(() => day = s);
+                          if (s != 'Today') {
+                            toast(context,
+                                'Sample data is only available for today');
+                          }
+                        })),
+              ]),
+              DeskTable(
+                heads: const [
+                  'Name',
+                  'Role',
+                  'Check-in',
+                  'Check-out',
+                  'Location',
+                  'Status'
+                ],
+                flex: const [24, 14, 14, 14, 20, 14],
+                rows: [
+                  for (final s in rows)
+                    DeskRow([
+                      cellText(s.name),
+                      cellText(s.role == UserRole.akp
+                          ? 'AKP (${s.akpCategory ?? '-'})'
+                          : 'Teacher'),
+                      cellText(s.checkIn,
+                          c: _isViolation(s.attendanceStatus) ? C.red : C.ink),
+                      cellText(s.checkOut),
+                      cellText(s.location),
+                      statusPill(s.attendanceStatus),
+                    ], bg: _isViolation(s.attendanceStatus) ? C.redBg : null),
+                ],
+              ),
+              Text(
+                  "Red marks a late arrival or early departure using each role's rules: "
+                  'teachers ${app.teacherLateStr} / ${app.teacherEarlyStr}, '
+                  'AKP staff ${app.akpLateStr} / ${app.akpEarlyStr}. Sample data.',
+                  style: ts(12, color: C.hint)),
+            ],
+          );
+        },
+      );
 }
 
 class _BigStat extends StatelessWidget {
@@ -574,6 +628,20 @@ class _BigStat extends StatelessWidget {
 
 // ---------- D3 reports ----------
 
+/// Opens a phone-layout page (print preview, rules) centred in the
+/// desktop window instead of stretching it to full width.
+MaterialPageRoute<void> deskRoute(Widget page) => MaterialPageRoute<void>(
+      builder: (_) => ColoredBox(
+        color: C.surface,
+        child: Center(
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560), child: page),
+        ),
+      ),
+    );
+
+/// Reports page (UI-12, FR-12): builds the attendance log from [AppState]
+/// and opens the shared print / PDF preview.
 class DeskReports extends StatefulWidget {
   const DeskReports({super.key});
   @override
@@ -581,151 +649,164 @@ class DeskReports extends StatefulWidget {
 }
 
 class _DeskReportsState extends State<DeskReports> {
+  static const _all = 'All staff';
   String range = '1 Oct - 31 Oct 2026';
-  String teacher = 'All teachers';
+  String person = _all;
   String type = 'Monthly summary + daily log';
   bool ready = false;
 
-  static const sample = [
-    ['Cikgu Aina', '22', '3', '1'],
-    ['Cikgu Hafiz', '21', '5', '0'],
-    ['Cikgu Mei Ling', '22', '2', '1'],
-    ['Cikgu Daud', '20', '1', '3'],
-    ['Cikgu Siti', '22', '0', '0'],
-    ['Cikgu Ramli', '22', '1', '0'],
-  ];
+  /// Staff included in the report for the selected person filter.
+  List<StaffMember> get _rows =>
+      app.staff.where((s) => person == _all || s.name == person).toList();
 
-  void _export() => setState(() => ready = true);
+  /// Converts the filtered staff into print rows and opens the print /
+  /// PDF preview that is shared with the phone admin screens.
+  void _openPreview() {
+    setState(() => ready = true);
+    final rows = [
+      for (final s in _rows)
+        AttendancePrintRow(
+          staffNo: s.id.toUpperCase(),
+          name: s.name,
+          checkIn: s.checkIn == '-' ? '--:--' : s.checkIn,
+          checkOut: s.checkOut == '-' ? null : s.checkOut,
+        ),
+    ];
+    Navigator.of(context).push(deskRoute(PrintPreviewScreen(
+      reportTitle: 'STAFF ATTENDANCE REPORT',
+      dateText: fmtDate(DateTime.now()),
+      sessionText: person,
+      locationText: app.schoolName,
+      rows: rows,
+    )));
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final rows = sample
-        .where((r) => teacher == 'All teachers' || r[0] == teacher)
-        .toList();
-    return DeskPage(
-      title: 'Attendance reports',
-      sub:
-          'Generate a record that auditors and education officers can read later',
-      children: [
-        if (ready)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-                color: C.greenBg, borderRadius: BorderRadius.circular(12)),
-            child: Row(children: [
-              Icon(Icons.check, size: 18, color: C.green),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                    'Report ready: Attendance_Oct2026.pdf (A4, 2 pages: monthly summary and daily log)',
-                    style: ts(13, color: C.green)),
-              ),
-              DeskButton('Open PDF',
-                  onTap: () =>
-                      toast(context, 'Opening Attendance_Oct2026.pdf')),
-              const SizedBox(width: 12),
-              DeskButton('Print',
-                  icon: Icons.print_outlined,
-                  onTap: () => toast(context, 'Sending to printer...')),
-              const SizedBox(width: 12),
-              DeskButton('Share',
-                  onTap: () => toast(context, 'Share sheet would open here')),
-            ]),
-          ),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 320,
-            padding: const EdgeInsets.all(20),
-            decoration: cardDeco(),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Report options', style: ts(14, w: FontWeight.w500)),
-                  const SizedBox(height: 14),
-                  _lbl('Date range'),
-                  PickerField(
-                      value: range,
-                      options: const [
-                        '1 Oct - 31 Oct 2026',
-                        '1 Sep - 30 Sep 2026'
-                      ],
-                      onChanged: (v) => setState(() => range = v)),
-                  const SizedBox(height: 14),
-                  _lbl('Teacher'),
-                  PickerField(
-                      value: teacher,
-                      options: const [
-                        'All teachers',
-                        'Cikgu Aina',
-                        'Cikgu Hafiz',
-                        'Cikgu Mei Ling',
-                        'Cikgu Daud',
-                        'Cikgu Siti',
-                        'Cikgu Ramli'
-                      ],
-                      onChanged: (v) => setState(() => teacher = v)),
-                  const SizedBox(height: 14),
-                  _lbl('Report type'),
-                  PickerField(
-                      value: type,
-                      options: const [
-                        'Monthly summary + daily log',
-                        'Monthly summary only'
-                      ],
-                      onChanged: (v) => setState(() => type = v)),
-                  const SizedBox(height: 56),
-                  DeskButton('Export PDF',
-                      icon: Icons.download,
-                      primary: true,
-                      fill: true,
-                      onTap: _export),
-                  const SizedBox(height: 10),
-                  DeskButton('Print',
-                      icon: Icons.print_outlined,
-                      fill: true,
-                      onTap: () => toast(context, 'Sending to printer...')),
-                ]),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(25),
-              decoration: cardDeco(),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Preview: monthly summary, $range',
-                        style: ts(14, w: FontWeight.w500)),
-                    const SizedBox(height: 14),
-                    DeskTable(
-                      heads: const [
-                        'Teacher',
-                        'Present',
-                        'Late (after 6:50)',
-                        'Left early (before 12:50)'
-                      ],
-                      flex: const [26, 10, 17, 22],
-                      rows: [
-                        for (final r in rows)
-                          DeskRow([
-                            cellText(r[0]),
-                            cellText(r[1]),
-                            cellText(r[2], c: r[2] != '0' ? C.red : C.ink),
-                            cellText(r[3], c: r[3] != '0' ? C.red : C.ink),
-                          ]),
-                      ],
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final rows = _rows;
+          return DeskPage(
+            title: 'Attendance reports',
+            sub:
+                'Generate a record that auditors and education officers can read later',
+            children: [
+              if (ready)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                      color: C.greenBg,
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Row(children: [
+                    Icon(Icons.check, size: 18, color: C.green),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('Report ready: ${rows.length} staff, $range',
+                          style: ts(13, color: C.green)),
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                        'Sample data: ${rows.length} of 42 teachers shown. The PDF includes all teachers, a daily log, and signature lines for the administrator and principal.',
-                        style: ts(12, color: C.hint)),
+                    DeskButton('Open preview',
+                        icon: Icons.picture_as_pdf_outlined,
+                        onTap: _openPreview),
                   ]),
-            ),
-          ),
-        ]),
-      ],
-    );
-  }
+                ),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 320,
+                  padding: const EdgeInsets.all(20),
+                  decoration: cardDeco(),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Report options',
+                            style: ts(14, w: FontWeight.w500)),
+                        const SizedBox(height: 14),
+                        _lbl('Date range'),
+                        PickerField(
+                            value: range,
+                            options: const [
+                              '1 Oct - 31 Oct 2026',
+                              '1 Sep - 30 Sep 2026'
+                            ],
+                            onChanged: (v) => setState(() => range = v)),
+                        const SizedBox(height: 14),
+                        _lbl('Staff'),
+                        PickerField(
+                            value: person,
+                            options: [_all, for (final s in app.staff) s.name],
+                            onChanged: (v) => setState(() => person = v)),
+                        const SizedBox(height: 14),
+                        _lbl('Report type'),
+                        PickerField(
+                            value: type,
+                            options: const [
+                              'Monthly summary + daily log',
+                              'Monthly summary only'
+                            ],
+                            onChanged: (v) => setState(() => type = v)),
+                        const SizedBox(height: 56),
+                        DeskButton('Export PDF',
+                            icon: Icons.download,
+                            primary: true,
+                            fill: true,
+                            onTap: _openPreview),
+                        const SizedBox(height: 10),
+                        DeskButton('Print',
+                            icon: Icons.print_outlined,
+                            fill: true,
+                            onTap: _openPreview),
+                      ]),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(25),
+                    decoration: cardDeco(),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Preview: daily log, ${fmtDate(DateTime.now())}',
+                              style: ts(14, w: FontWeight.w500)),
+                          const SizedBox(height: 14),
+                          DeskTable(
+                            heads: const [
+                              'Name',
+                              'Role',
+                              'Check-in',
+                              'Check-out',
+                              'Status'
+                            ],
+                            flex: const [26, 14, 14, 14, 14],
+                            rows: [
+                              for (final s in rows)
+                                DeskRow([
+                                  cellText(s.name),
+                                  cellText(s.role == UserRole.akp
+                                      ? 'AKP'
+                                      : 'Teacher'),
+                                  cellText(s.checkIn,
+                                      c: _DeskDashboardState._isViolation(
+                                              s.attendanceStatus)
+                                          ? C.red
+                                          : C.ink),
+                                  cellText(s.checkOut),
+                                  statusPill(s.attendanceStatus),
+                                ]),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                              'Sample data: ${rows.length} of ${app.staff.length} staff shown. '
+                              'Export PDF opens the print preview with signature lines.',
+                              style: ts(12, color: C.hint)),
+                        ]),
+                  ),
+                ),
+              ]),
+            ],
+          );
+        },
+      );
 
   Widget _lbl(String t) => Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -859,126 +940,206 @@ class _DeskAiState extends State<DeskAi> {
 
 // ---------- D5 teachers ----------
 
-class _Teacher {
-  String name;
-  String email;
-  final String status;
-  final String last;
-  _Teacher(this.name, this.email, this.status, this.last);
-}
-
+/// Staff management page (UI-11, FR-10): lists teachers or AKP support
+/// staff from [AppState], with prefix search, add and edit.
 class DeskTeachers extends StatefulWidget {
-  const DeskTeachers({super.key});
+  /// Which group this page manages: teachers or AKP support staff.
+  final UserRole role;
+  const DeskTeachers({super.key, this.role = UserRole.teacher});
   @override
   State<DeskTeachers> createState() => _DeskTeachersState();
 }
 
 class _DeskTeachersState extends State<DeskTeachers> {
   String q = '';
-  final list = <_Teacher>[
-    _Teacher('Cikgu Aina', 'aina@school.edu.my', 'Active', '6:42 AM'),
-    _Teacher('Cikgu Hafiz', 'hafiz@school.edu.my', 'Active', '7:05 AM'),
-    _Teacher('Cikgu Mei Ling', 'meiling@school.edu.my', 'Active', '6:58 AM'),
-    _Teacher('Cikgu Daud', 'daud@school.edu.my', 'Active', '6:44 AM'),
-    _Teacher('Cikgu Siti', 'siti@school.edu.my', 'Active', '6:31 AM'),
-    _Teacher('Cikgu Ramli', 'ramli@school.edu.my', 'Active', '6:35 AM'),
-    _Teacher('Cikgu Farah', 'farah@school.edu.my', 'Invited', '-'),
-    _Teacher('Cikgu Nurul', 'nurul@school.edu.my', 'Invited', '-'),
-  ];
 
-  int get invited => list.where((t) => t.status == 'Invited').length;
+  bool get _akp => widget.role == UserRole.akp;
+  String get _noun => _akp ? 'support staff' : 'teacher';
+  List<StaffMember> get _members => _akp ? app.akpStaff : app.teachers;
 
-  String _email(String name) =>
-      '${name.replaceFirst('Cikgu ', '').toLowerCase().replaceAll(' ', '')}@school.edu.my';
-
-  Future<void> _addOrEdit([_Teacher? t]) async {
-    final c = TextEditingController(text: t?.name ?? '');
-    final res = await showDialog<String>(
+  /// Shows a result popup after add or edit: red when the entry is
+  /// rejected (wrong email domain, empty field), green when it succeeds.
+  Future<void> _showResult(
+      {required bool ok, required String title, required String message}) {
+    final fg = ok ? C.green : C.red;
+    final bg = ok ? C.greenBg : C.redBg;
+    return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(t == null ? 'Add teacher' : 'Edit teacher',
-            style: ts(18, w: FontWeight.w600)),
-        content: TextField(
-            controller: c,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'Teacher name')),
+        icon: Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Icon(ok ? Icons.check_rounded : Icons.error_outline,
+              size: 44, color: fg),
+        ),
+        title: Text(title,
+            textAlign: TextAlign.center,
+            style: ts(18, w: FontWeight.w600, color: fg)),
+        content: Text(message,
+            textAlign: TextAlign.center, style: ts(14, color: C.muted)),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, c.text.trim()),
-              child: Text(t == null ? 'Send invite' : 'Save')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: fg),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ok ? 'View list' : 'OK')),
         ],
       ),
     );
-    if (res == null || res.isEmpty) {
+  }
+
+  /// Opens the add or edit dialog. Teachers must use a MOE Delima email;
+  /// AKP staff may use a personal email (FR-10, P5).
+  Future<void> _addOrEdit([StaffMember? m]) async {
+    final nameCtrl = TextEditingController(text: m?.name ?? '');
+    final emailCtrl = TextEditingController(text: m?.email ?? '');
+    var category = m?.akpCategory ?? 'IT';
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(m == null ? 'Add $_noun' : 'Edit $_noun',
+            style: ts(18, w: FontWeight.w600)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+              controller: nameCtrl,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Full name')),
+          const SizedBox(height: 12),
+          TextField(
+              controller: emailCtrl,
+              decoration: InputDecoration(
+                  labelText: _akp ? 'Personal email' : 'MOE Delima email')),
+          if (_akp && m == null) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: category,
+              decoration: const InputDecoration(labelText: 'Category'),
+              items: const [
+                DropdownMenuItem(value: 'IT', child: Text('IT')),
+                DropdownMenuItem(value: 'Office', child: Text('Office')),
+                DropdownMenuItem(value: 'Other', child: Text('Other')),
+              ],
+              onChanged: (v) => category = v ?? category,
+            ),
+          ],
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(m == null ? 'Send invite' : 'Save')),
+        ],
+      ),
+    );
+    if (!mounted || saved != true) return;
+    final name = nameCtrl.text.trim();
+    final email = emailCtrl.text.trim().toLowerCase();
+
+    if (name.isEmpty || email.isEmpty) {
+      await _showResult(
+          ok: false,
+          title: 'Missing details',
+          message: 'Enter both a full name and an email.');
       return;
     }
-    final name = res.startsWith('Cikgu') ? res : 'Cikgu $res';
-    setState(() {
-      if (t == null) {
-        list.add(_Teacher(name, _email(name), 'Invited', '-'));
-      } else {
-        t.name = name;
-        t.email = _email(name);
-      }
-    });
+    if (!_akp && !email.endsWith('@moe-dl.edu.my')) {
+      await _showResult(
+          ok: false,
+          title: 'MOE email required',
+          message: 'Teachers must register with a MOE Delima email '
+              '(name@moe-dl.edu.my). Personal emails such as Gmail '
+              'are not accepted.');
+      return;
+    }
+    if (m == null) {
+      app.addStaff(
+          name: name,
+          email: email,
+          role: widget.role,
+          akpCategory: _akp ? category : null);
+      await _showResult(
+          ok: true,
+          title: 'Invitation sent',
+          message: '$name has been invited. They now appear in the list '
+              'as Invited until they finish setting up their account.');
+    } else {
+      app.updateStaffName(m.id, name, email);
+      await _showResult(
+          ok: true, title: 'Changes saved', message: '$name has been updated.');
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final rows = list
-        .where((t) => t.name.toLowerCase().contains(q.toLowerCase()))
-        .toList();
-    return DeskPage(
-      title: 'Teachers',
-      sub: '42 active - $invited invited',
-      actions: [
-        DeskButton('Add teacher',
-            icon: Icons.add, primary: true, onTap: () => _addOrEdit())
-      ],
-      children: [
-        NoteBox(Icons.error_outline,
-            '$invited teachers have not finished setup. Send a reminder.',
-            fg: C.amber,
-            bg: C.amberBg,
-            onTap: () => toast(context, 'Reminder sent to $invited teachers')),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SizedBox(
-              width: 320,
-              child: TextField(
-                  onChanged: (s) => setState(() => q = s),
-                  decoration: searchDec())),
-        ),
-        DeskTable(
-          heads: const [
-            'Teacher',
-            'School email',
-            'Status',
-            'Last scan today',
-            'Actions'
-          ],
-          flex: const [28, 32, 16, 20, 18],
-          rows: [
-            for (final t in rows)
-              DeskRow([
-                cellText(t.name),
-                cellText(t.email),
-                statusPill(t.status),
-                cellText(t.last),
-                InkWell(
-                  onTap: () => t.status == 'Invited'
-                      ? toast(context, 'Reminder sent to ${t.name}')
-                      : _addOrEdit(t),
-                  child: Text(t.status == 'Invited' ? 'Send reminder' : 'Edit',
-                      style: ts(13, w: FontWeight.w500, color: C.blue)),
-                ),
-              ]),
-          ],
-        ),
-        Text('Sample teacher names and emails.', style: ts(12, color: C.hint)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final members = _members;
+          final rows =
+              members.where((m) => prefixNameMatch(m.name, q)).toList();
+          final invited =
+              members.where((m) => m.accountStatus == 'Invited').length;
+          final active = members.length - invited;
+          return DeskPage(
+            title: _akp ? 'Support staff (AKP)' : 'Teachers',
+            sub: '$active active - $invited invited',
+            actions: [
+              DeskButton(_akp ? 'Add support staff' : 'Add teacher',
+                  icon: Icons.add, primary: true, onTap: () => _addOrEdit())
+            ],
+            children: [
+              if (invited > 0)
+                NoteBox(Icons.error_outline,
+                    '$invited $_noun accounts have not finished setup. Send a reminder.',
+                    fg: C.amber,
+                    bg: C.amberBg,
+                    onTap: () => toast(context, 'Reminder sent to $invited')),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                    width: 320,
+                    child: TextField(
+                        onChanged: (s) => setState(() => q = s),
+                        decoration: searchDec('Search $_noun'))),
+              ),
+              DeskTable(
+                heads: [
+                  'Name',
+                  _akp ? 'Personal email' : 'School email',
+                  if (_akp) 'Category',
+                  'Status',
+                  'Last scan today',
+                  'Actions'
+                ],
+                flex: _akp
+                    ? const [22, 26, 12, 14, 14, 12]
+                    : const [26, 30, 14, 16, 14],
+                rows: [
+                  for (final m in rows)
+                    DeskRow([
+                      cellText(m.name),
+                      cellText(m.email),
+                      if (_akp) cellText(m.akpCategory ?? '-'),
+                      statusPill(m.accountStatus),
+                      cellText(m.checkIn),
+                      InkWell(
+                        onTap: () => m.accountStatus == 'Invited'
+                            ? toast(context, 'Reminder sent to ${m.name}')
+                            : _addOrEdit(m),
+                        child: Text(
+                            m.accountStatus == 'Invited'
+                                ? 'Send reminder'
+                                : 'Edit',
+                            style: ts(13, w: FontWeight.w500, color: C.blue)),
+                      ),
+                    ]),
+                ],
+              ),
+              Text('Sample names and emails.', style: ts(12, color: C.hint)),
+            ],
+          );
+        },
+      );
 }

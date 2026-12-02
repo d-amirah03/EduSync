@@ -4,6 +4,7 @@ import '../../state/app_state.dart';
 import 'results_screens.dart';
 import '../auth/login_screen.dart';
 import '../auth/account_screens.dart';
+import '../admin/print_screens.dart';
 
 /// Short date used on the staff screens, e.g. "Mon 12 Oct".
 String shortDate(DateTime d) {
@@ -24,6 +25,9 @@ String shortDate(DateTime d) {
   ];
   return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
 }
+
+/// Staff home screen (UI-02): today's check-in and check-out status and the
+/// main Scan button (FR-01, FR-02). Rebuilds from [AppState] after each scan.
 
 class TeacherShell extends StatefulWidget {
   const TeacherShell({super.key});
@@ -316,6 +320,9 @@ class _ScanScreenState extends State<ScanScreen> {
       );
 }
 
+/// Personal attendance history (UI-06, FR-11) with this month's late and
+/// early-leave counts. Red rows mark late arrivals or early departures.
+
 class TeacherHistory extends StatelessWidget {
   const TeacherHistory({super.key});
   @override
@@ -365,48 +372,98 @@ class TeacherHistory extends StatelessWidget {
       );
 }
 
+/// Monthly personal record with flagged days and PDF export or print
+/// (UI-06, FR-11, FR-12).
+
 class MyRecordScreen extends StatelessWidget {
   const MyRecordScreen({super.key});
+
+  /// Sample flagged days for October: date, check-in, check-out, flag.
+  /// One list feeds both the on-screen rows and the printed report.
+  static const _flagged = [
+    ('Thu 1 Oct', '7:10 AM', null, 'Late'),
+    ('Mon 5 Oct', '7:12 AM', null, 'Late'),
+    ('Wed 7 Oct', '6:45 AM', '12:30 PM', 'Left early'),
+    ('Fri 9 Oct', '7:05 AM', null, 'Late'),
+  ];
+
+  /// Opens the shared print / PDF preview with this person's flagged days
+  /// and today's scan, so the record can be printed or saved (FR-12).
+  void _openPreview(BuildContext context, String who, String code) {
+    final rows = [
+      for (final d in _flagged)
+        AttendancePrintRow(
+            staffNo: code,
+            name: '${d.$1} (${d.$4})',
+            checkIn: d.$2,
+            checkOut: d.$3),
+      AttendancePrintRow(
+          staffNo: code,
+          name: 'Today',
+          checkIn: app.checkIn ?? '--:--',
+          checkOut: app.checkOut),
+    ];
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => PrintPreviewScreen(
+              reportTitle: 'MY ATTENDANCE RECORD',
+              dateText: '1 Oct - 31 Oct 2026',
+              sessionText: who,
+              locationText: app.schoolName,
+              rows: rows,
+            )));
+  }
+
   @override
-  Widget build(BuildContext context) => Screen(
-        child: PageBody(
-          footer: [
-            AppButton('Export PDF',
-                icon: Icons.download,
-                onTap: () => toast(context, 'Attendance_Oct2026.pdf saved')),
-            AppButton('Print',
-                icon: Icons.print_outlined,
-                outlined: true,
-                onTap: () => toast(context, 'Sending to printer...')),
-          ],
-          children: [
-            const BackHeader('History'),
-            Heading('My record',
-                sub: app.isAkp
-                    ? 'En. Hafiz (AKP) - 1 Oct to 31 Oct 2026'
-                    : 'Cikgu Zanibah - 1 Oct to 31 Oct 2026'),
-            const Row(children: [
-              Expanded(child: StatCard('Days present', '22')),
-              SizedBox(width: 8),
-              Expanded(child: StatCard('Late', '3', danger: true)),
-              SizedBox(width: 8),
-              Expanded(child: StatCard('Left early', '1', danger: true)),
-            ]),
-            Text('Flagged days',
-                style: ts(13, w: FontWeight.w500, color: C.muted)),
-            Column(children: [
-              LineRow('Thu 1 Oct', '7:10 AM - Late', rightColor: C.red),
-              LineRow('Mon 5 Oct', '7:12 AM - Late', rightColor: C.red),
-              LineRow('Wed 7 Oct', '12:30 PM - Left early', rightColor: C.red),
-              LineRow('Fri 9 Oct', '7:05 AM - Late', rightColor: C.red),
-            ]),
-            Text('Export this record as a PDF to show an auditor or print it.',
-                style: ts(12, color: C.hint)),
-          ],
-        ),
-      );
+  Widget build(BuildContext context) {
+    final who = app.isAkp ? 'En. Hafiz (AKP)' : 'Cikgu Zanibah';
+    final code = app.isAkp ? 'EH' : 'CZ';
+    return Screen(
+      child: PageBody(
+        footer: [
+          AppButton('Export PDF',
+              icon: Icons.download,
+              onTap: () => _openPreview(context, who, code)),
+          AppButton('Print',
+              icon: Icons.print_outlined,
+              outlined: true,
+              onTap: () => _openPreview(context, who, code)),
+        ],
+        children: [
+          const BackHeader('History'),
+          Heading('My record', sub: '$who - 1 Oct to 31 Oct 2026'),
+          Row(children: [
+            const Expanded(child: StatCard('Days present', '22')),
+            const SizedBox(width: 8),
+            Expanded(
+                child: StatCard(
+                    'Late', '${_flagged.where((d) => d.$4 == 'Late').length}',
+                    danger: true)),
+            const SizedBox(width: 8),
+            Expanded(
+                child: StatCard('Left early',
+                    '${_flagged.where((d) => d.$4 == 'Left early').length}',
+                    danger: true)),
+          ]),
+          Text('Flagged days',
+              style: ts(13, w: FontWeight.w500, color: C.muted)),
+          Column(children: [
+            for (final d in _flagged)
+              LineRow(
+                  d.$1,
+                  d.$4 == 'Left early'
+                      ? '${d.$3} - Left early'
+                      : '${d.$2} - Late',
+                  rightColor: C.red),
+          ]),
+          Text('Export this record as a PDF to show an auditor or print it.',
+              style: ts(12, color: C.hint)),
+        ],
+      ),
+    );
+  }
 }
 
+/// Profile tab (UI-05): account details and sign out.
 class TeacherProfile extends StatelessWidget {
   const TeacherProfile({super.key});
   @override

@@ -7,6 +7,10 @@ import '../admin/admin_home_screen.dart';
 import '../desktop/desktop_screens.dart';
 import 'account_screens.dart';
 
+/// Sign-in screen for all roles (UI-01, FR-01, FR-10).
+///
+/// Teachers sign in with their MOE Delima email; AKP staff may use a personal
+/// email. After validation, each role is routed to its own interface.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override

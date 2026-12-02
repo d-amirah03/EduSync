@@ -148,8 +148,8 @@ Widget statusPill(String s) {
   }
 }
 
-InputDecoration searchDec() => InputDecoration(
-      hintText: 'Search teachers',
+InputDecoration searchDec([String hint = 'Search teachers']) => InputDecoration(
+      hintText: hint,
       hintStyle: ts(14, color: C.hint),
       prefixIcon: Icon(Icons.search, size: 16, color: C.muted),
       contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -380,6 +380,7 @@ class _DesktopShellState extends State<DesktopShell> {
           _nav(1, Icons.description_outlined, 'Reports'),
           _nav(2, Icons.auto_awesome, 'AI summary'),
           _nav(3, Icons.group_outlined, 'Teachers'),
+          _nav(4, Icons.support_agent_outlined, 'Support staff'),
           const Spacer(),
           const Align(
               alignment: Alignment.centerLeft, child: ThemeIconButton()),
@@ -443,6 +444,7 @@ class _DesktopShellState extends State<DesktopShell> {
               const DeskReports(),
               const DeskAi(),
               const DeskTeachers(),
+              const DeskTeachers(role: UserRole.akp),
             ]),
           ),
         ]),
@@ -1020,7 +1022,7 @@ class _DeskTeachersState extends State<DeskTeachers> {
                     width: 320,
                     child: TextField(
                         onChanged: (s) => setState(() => q = s),
-                        decoration: searchDec())),
+                        decoration: searchDec('Search $_noun'))),
               ),
               DeskTable(
                 heads: [

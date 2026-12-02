@@ -4,6 +4,7 @@ import '../staff/station_screen.dart';
 import '../auth/login_screen.dart';
 import '../../state/app_state.dart';
 import '../admin/admin_rules_screen.dart';
+import '../admin/print_screens.dart';
 
 // ---------- shared desktop widgets ----------
 class DeskButton extends StatelessWidget {
@@ -603,6 +604,20 @@ class _BigStat extends StatelessWidget {
 
 // ---------- D3 reports ----------
 
+/// Opens a phone-layout page (print preview, rules) centred in the
+/// desktop window instead of stretching it to full width.
+MaterialPageRoute<void> deskRoute(Widget page) => MaterialPageRoute<void>(
+      builder: (_) => ColoredBox(
+        color: C.surface,
+        child: Center(
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560), child: page),
+        ),
+      ),
+    );
+
+/// Reports page (UI-12, FR-12): builds the attendance log from [AppState]
+/// and opens the shared print / PDF preview.
 class DeskReports extends StatefulWidget {
   const DeskReports({super.key});
   @override
@@ -610,151 +625,164 @@ class DeskReports extends StatefulWidget {
 }
 
 class _DeskReportsState extends State<DeskReports> {
+  static const _all = 'All staff';
   String range = '1 Oct - 31 Oct 2026';
-  String teacher = 'All teachers';
+  String person = _all;
   String type = 'Monthly summary + daily log';
   bool ready = false;
 
-  static const sample = [
-    ['Cikgu Aina', '22', '3', '1'],
-    ['Cikgu Hafiz', '21', '5', '0'],
-    ['Cikgu Mei Ling', '22', '2', '1'],
-    ['Cikgu Daud', '20', '1', '3'],
-    ['Cikgu Siti', '22', '0', '0'],
-    ['Cikgu Ramli', '22', '1', '0'],
-  ];
+  /// Staff included in the report for the selected person filter.
+  List<StaffMember> get _rows =>
+      app.staff.where((s) => person == _all || s.name == person).toList();
 
-  void _export() => setState(() => ready = true);
+  /// Converts the filtered staff into print rows and opens the print /
+  /// PDF preview that is shared with the phone admin screens.
+  void _openPreview() {
+    setState(() => ready = true);
+    final rows = [
+      for (final s in _rows)
+        AttendancePrintRow(
+          staffNo: s.id.toUpperCase(),
+          name: s.name,
+          checkIn: s.checkIn == '-' ? '--:--' : s.checkIn,
+          checkOut: s.checkOut == '-' ? null : s.checkOut,
+        ),
+    ];
+    Navigator.of(context).push(deskRoute(PrintPreviewScreen(
+      reportTitle: 'STAFF ATTENDANCE REPORT',
+      dateText: fmtDate(DateTime.now()),
+      sessionText: person,
+      locationText: app.schoolName,
+      rows: rows,
+    )));
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final rows = sample
-        .where((r) => teacher == 'All teachers' || r[0] == teacher)
-        .toList();
-    return DeskPage(
-      title: 'Attendance reports',
-      sub:
-          'Generate a record that auditors and education officers can read later',
-      children: [
-        if (ready)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-                color: C.greenBg, borderRadius: BorderRadius.circular(12)),
-            child: Row(children: [
-              Icon(Icons.check, size: 18, color: C.green),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                    'Report ready: Attendance_Oct2026.pdf (A4, 2 pages: monthly summary and daily log)',
-                    style: ts(13, color: C.green)),
-              ),
-              DeskButton('Open PDF',
-                  onTap: () =>
-                      toast(context, 'Opening Attendance_Oct2026.pdf')),
-              const SizedBox(width: 12),
-              DeskButton('Print',
-                  icon: Icons.print_outlined,
-                  onTap: () => toast(context, 'Sending to printer...')),
-              const SizedBox(width: 12),
-              DeskButton('Share',
-                  onTap: () => toast(context, 'Share sheet would open here')),
-            ]),
-          ),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 320,
-            padding: const EdgeInsets.all(20),
-            decoration: cardDeco(),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Report options', style: ts(14, w: FontWeight.w500)),
-                  const SizedBox(height: 14),
-                  _lbl('Date range'),
-                  PickerField(
-                      value: range,
-                      options: const [
-                        '1 Oct - 31 Oct 2026',
-                        '1 Sep - 30 Sep 2026'
-                      ],
-                      onChanged: (v) => setState(() => range = v)),
-                  const SizedBox(height: 14),
-                  _lbl('Teacher'),
-                  PickerField(
-                      value: teacher,
-                      options: const [
-                        'All teachers',
-                        'Cikgu Aina',
-                        'Cikgu Hafiz',
-                        'Cikgu Mei Ling',
-                        'Cikgu Daud',
-                        'Cikgu Siti',
-                        'Cikgu Ramli'
-                      ],
-                      onChanged: (v) => setState(() => teacher = v)),
-                  const SizedBox(height: 14),
-                  _lbl('Report type'),
-                  PickerField(
-                      value: type,
-                      options: const [
-                        'Monthly summary + daily log',
-                        'Monthly summary only'
-                      ],
-                      onChanged: (v) => setState(() => type = v)),
-                  const SizedBox(height: 56),
-                  DeskButton('Export PDF',
-                      icon: Icons.download,
-                      primary: true,
-                      fill: true,
-                      onTap: _export),
-                  const SizedBox(height: 10),
-                  DeskButton('Print',
-                      icon: Icons.print_outlined,
-                      fill: true,
-                      onTap: () => toast(context, 'Sending to printer...')),
-                ]),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(25),
-              decoration: cardDeco(),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Preview: monthly summary, $range',
-                        style: ts(14, w: FontWeight.w500)),
-                    const SizedBox(height: 14),
-                    DeskTable(
-                      heads: const [
-                        'Teacher',
-                        'Present',
-                        'Late (after 6:50)',
-                        'Left early (before 12:50)'
-                      ],
-                      flex: const [26, 10, 17, 22],
-                      rows: [
-                        for (final r in rows)
-                          DeskRow([
-                            cellText(r[0]),
-                            cellText(r[1]),
-                            cellText(r[2], c: r[2] != '0' ? C.red : C.ink),
-                            cellText(r[3], c: r[3] != '0' ? C.red : C.ink),
-                          ]),
-                      ],
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final rows = _rows;
+          return DeskPage(
+            title: 'Attendance reports',
+            sub:
+                'Generate a record that auditors and education officers can read later',
+            children: [
+              if (ready)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                      color: C.greenBg,
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Row(children: [
+                    Icon(Icons.check, size: 18, color: C.green),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('Report ready: ${rows.length} staff, $range',
+                          style: ts(13, color: C.green)),
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                        'Sample data: ${rows.length} of 42 teachers shown. The PDF includes all teachers, a daily log, and signature lines for the administrator and principal.',
-                        style: ts(12, color: C.hint)),
+                    DeskButton('Open preview',
+                        icon: Icons.picture_as_pdf_outlined,
+                        onTap: _openPreview),
                   ]),
-            ),
-          ),
-        ]),
-      ],
-    );
-  }
+                ),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 320,
+                  padding: const EdgeInsets.all(20),
+                  decoration: cardDeco(),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Report options',
+                            style: ts(14, w: FontWeight.w500)),
+                        const SizedBox(height: 14),
+                        _lbl('Date range'),
+                        PickerField(
+                            value: range,
+                            options: const [
+                              '1 Oct - 31 Oct 2026',
+                              '1 Sep - 30 Sep 2026'
+                            ],
+                            onChanged: (v) => setState(() => range = v)),
+                        const SizedBox(height: 14),
+                        _lbl('Staff'),
+                        PickerField(
+                            value: person,
+                            options: [_all, for (final s in app.staff) s.name],
+                            onChanged: (v) => setState(() => person = v)),
+                        const SizedBox(height: 14),
+                        _lbl('Report type'),
+                        PickerField(
+                            value: type,
+                            options: const [
+                              'Monthly summary + daily log',
+                              'Monthly summary only'
+                            ],
+                            onChanged: (v) => setState(() => type = v)),
+                        const SizedBox(height: 56),
+                        DeskButton('Export PDF',
+                            icon: Icons.download,
+                            primary: true,
+                            fill: true,
+                            onTap: _openPreview),
+                        const SizedBox(height: 10),
+                        DeskButton('Print',
+                            icon: Icons.print_outlined,
+                            fill: true,
+                            onTap: _openPreview),
+                      ]),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(25),
+                    decoration: cardDeco(),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Preview: daily log, ${fmtDate(DateTime.now())}',
+                              style: ts(14, w: FontWeight.w500)),
+                          const SizedBox(height: 14),
+                          DeskTable(
+                            heads: const [
+                              'Name',
+                              'Role',
+                              'Check-in',
+                              'Check-out',
+                              'Status'
+                            ],
+                            flex: const [26, 14, 14, 14, 14],
+                            rows: [
+                              for (final s in rows)
+                                DeskRow([
+                                  cellText(s.name),
+                                  cellText(s.role == UserRole.akp
+                                      ? 'AKP'
+                                      : 'Teacher'),
+                                  cellText(s.checkIn,
+                                      c: _DeskDashboardState._isViolation(
+                                              s.attendanceStatus)
+                                          ? C.red
+                                          : C.ink),
+                                  cellText(s.checkOut),
+                                  statusPill(s.attendanceStatus),
+                                ]),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                              'Sample data: ${rows.length} of ${app.staff.length} staff shown. '
+                              'Export PDF opens the print preview with signature lines.',
+                              style: ts(12, color: C.hint)),
+                        ]),
+                  ),
+                ),
+              ]),
+            ],
+          );
+        },
+      );
 
   Widget _lbl(String t) => Padding(
       padding: const EdgeInsets.only(bottom: 6),

@@ -3,6 +3,7 @@ import '../../core/theme.dart';
 import '../staff/station_screen.dart';
 import '../auth/login_screen.dart';
 import '../../state/app_state.dart';
+import '../admin/admin_rules_screen.dart';
 
 // ---------- shared desktop widgets ----------
 class DeskButton extends StatelessWidget {
@@ -355,6 +356,32 @@ class _DesktopShellState extends State<DesktopShell> {
     );
   }
 
+  /// Sidebar link that opens a full page instead of switching tabs.
+  /// Used for Attendance rules (FR-07), which is shared with the phone UI.
+  Widget _link(IconData icon, String label, Widget page) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ColoredBox(
+                    color: C.surface,
+                    child: Center(
+                      child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: page),
+                    ),
+                  ))),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              Icon(icon, size: 18, color: C.muted),
+              const SizedBox(width: 10),
+              Text(label, style: ts(14, color: C.muted)),
+            ]),
+          ),
+        ),
+      );
+
   Widget _sidebar() => Container(
         width: 240,
         decoration: BoxDecoration(
@@ -381,6 +408,7 @@ class _DesktopShellState extends State<DesktopShell> {
           _nav(2, Icons.auto_awesome, 'AI summary'),
           _nav(3, Icons.group_outlined, 'Teachers'),
           _nav(4, Icons.support_agent_outlined, 'Support staff'),
+          _link(Icons.rule, 'Attendance rules', const AdminRulesScreen()),
           const Spacer(),
           const Align(
               alignment: Alignment.centerLeft, child: ThemeIconButton()),

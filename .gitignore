@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Environment & Secrets (NFR-02 / NFR-AI-01: Never commit keys)
+.env
+.env.*
+!.env.example
+supabase/.temp/

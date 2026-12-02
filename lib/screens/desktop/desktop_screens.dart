@@ -858,126 +858,206 @@ class _DeskAiState extends State<DeskAi> {
 
 // ---------- D5 teachers ----------
 
-class _Teacher {
-  String name;
-  String email;
-  final String status;
-  final String last;
-  _Teacher(this.name, this.email, this.status, this.last);
-}
-
+/// Staff management page (UI-11, FR-10): lists teachers or AKP support
+/// staff from [AppState], with prefix search, add and edit.
 class DeskTeachers extends StatefulWidget {
-  const DeskTeachers({super.key});
+  /// Which group this page manages: teachers or AKP support staff.
+  final UserRole role;
+  const DeskTeachers({super.key, this.role = UserRole.teacher});
   @override
   State<DeskTeachers> createState() => _DeskTeachersState();
 }
 
 class _DeskTeachersState extends State<DeskTeachers> {
   String q = '';
-  final list = <_Teacher>[
-    _Teacher('Cikgu Aina', 'aina@school.edu.my', 'Active', '6:42 AM'),
-    _Teacher('Cikgu Hafiz', 'hafiz@school.edu.my', 'Active', '7:05 AM'),
-    _Teacher('Cikgu Mei Ling', 'meiling@school.edu.my', 'Active', '6:58 AM'),
-    _Teacher('Cikgu Daud', 'daud@school.edu.my', 'Active', '6:44 AM'),
-    _Teacher('Cikgu Siti', 'siti@school.edu.my', 'Active', '6:31 AM'),
-    _Teacher('Cikgu Ramli', 'ramli@school.edu.my', 'Active', '6:35 AM'),
-    _Teacher('Cikgu Farah', 'farah@school.edu.my', 'Invited', '-'),
-    _Teacher('Cikgu Nurul', 'nurul@school.edu.my', 'Invited', '-'),
-  ];
 
-  int get invited => list.where((t) => t.status == 'Invited').length;
+  bool get _akp => widget.role == UserRole.akp;
+  String get _noun => _akp ? 'support staff' : 'teacher';
+  List<StaffMember> get _members => _akp ? app.akpStaff : app.teachers;
 
-  String _email(String name) =>
-      '${name.replaceFirst('Cikgu ', '').toLowerCase().replaceAll(' ', '')}@school.edu.my';
-
-  Future<void> _addOrEdit([_Teacher? t]) async {
-    final c = TextEditingController(text: t?.name ?? '');
-    final res = await showDialog<String>(
+  /// Shows a result popup after add or edit: red when the entry is
+  /// rejected (wrong email domain, empty field), green when it succeeds.
+  Future<void> _showResult(
+      {required bool ok, required String title, required String message}) {
+    final fg = ok ? C.green : C.red;
+    final bg = ok ? C.greenBg : C.redBg;
+    return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(t == null ? 'Add teacher' : 'Edit teacher',
-            style: ts(18, w: FontWeight.w600)),
-        content: TextField(
-            controller: c,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'Teacher name')),
+        icon: Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Icon(ok ? Icons.check_rounded : Icons.error_outline,
+              size: 44, color: fg),
+        ),
+        title: Text(title,
+            textAlign: TextAlign.center,
+            style: ts(18, w: FontWeight.w600, color: fg)),
+        content: Text(message,
+            textAlign: TextAlign.center, style: ts(14, color: C.muted)),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, c.text.trim()),
-              child: Text(t == null ? 'Send invite' : 'Save')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: fg),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ok ? 'View list' : 'OK')),
         ],
       ),
     );
-    if (res == null || res.isEmpty) {
+  }
+
+  /// Opens the add or edit dialog. Teachers must use a MOE Delima email;
+  /// AKP staff may use a personal email (FR-10, P5).
+  Future<void> _addOrEdit([StaffMember? m]) async {
+    final nameCtrl = TextEditingController(text: m?.name ?? '');
+    final emailCtrl = TextEditingController(text: m?.email ?? '');
+    var category = m?.akpCategory ?? 'IT';
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(m == null ? 'Add $_noun' : 'Edit $_noun',
+            style: ts(18, w: FontWeight.w600)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+              controller: nameCtrl,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Full name')),
+          const SizedBox(height: 12),
+          TextField(
+              controller: emailCtrl,
+              decoration: InputDecoration(
+                  labelText: _akp ? 'Personal email' : 'MOE Delima email')),
+          if (_akp && m == null) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: category,
+              decoration: const InputDecoration(labelText: 'Category'),
+              items: const [
+                DropdownMenuItem(value: 'IT', child: Text('IT')),
+                DropdownMenuItem(value: 'Office', child: Text('Office')),
+                DropdownMenuItem(value: 'Other', child: Text('Other')),
+              ],
+              onChanged: (v) => category = v ?? category,
+            ),
+          ],
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(m == null ? 'Send invite' : 'Save')),
+        ],
+      ),
+    );
+    if (!mounted || saved != true) return;
+    final name = nameCtrl.text.trim();
+    final email = emailCtrl.text.trim().toLowerCase();
+
+    if (name.isEmpty || email.isEmpty) {
+      await _showResult(
+          ok: false,
+          title: 'Missing details',
+          message: 'Enter both a full name and an email.');
       return;
     }
-    final name = res.startsWith('Cikgu') ? res : 'Cikgu $res';
-    setState(() {
-      if (t == null) {
-        list.add(_Teacher(name, _email(name), 'Invited', '-'));
-      } else {
-        t.name = name;
-        t.email = _email(name);
-      }
-    });
+    if (!_akp && !email.endsWith('@moe-dl.edu.my')) {
+      await _showResult(
+          ok: false,
+          title: 'MOE email required',
+          message: 'Teachers must register with a MOE Delima email '
+              '(name@moe-dl.edu.my). Personal emails such as Gmail '
+              'are not accepted.');
+      return;
+    }
+    if (m == null) {
+      app.addStaff(
+          name: name,
+          email: email,
+          role: widget.role,
+          akpCategory: _akp ? category : null);
+      await _showResult(
+          ok: true,
+          title: 'Invitation sent',
+          message: '$name has been invited. They now appear in the list '
+              'as Invited until they finish setting up their account.');
+    } else {
+      app.updateStaffName(m.id, name, email);
+      await _showResult(
+          ok: true, title: 'Changes saved', message: '$name has been updated.');
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final rows = list
-        .where((t) => t.name.toLowerCase().contains(q.toLowerCase()))
-        .toList();
-    return DeskPage(
-      title: 'Teachers',
-      sub: '42 active - $invited invited',
-      actions: [
-        DeskButton('Add teacher',
-            icon: Icons.add, primary: true, onTap: () => _addOrEdit())
-      ],
-      children: [
-        NoteBox(Icons.error_outline,
-            '$invited teachers have not finished setup. Send a reminder.',
-            fg: C.amber,
-            bg: C.amberBg,
-            onTap: () => toast(context, 'Reminder sent to $invited teachers')),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SizedBox(
-              width: 320,
-              child: TextField(
-                  onChanged: (s) => setState(() => q = s),
-                  decoration: searchDec())),
-        ),
-        DeskTable(
-          heads: const [
-            'Teacher',
-            'School email',
-            'Status',
-            'Last scan today',
-            'Actions'
-          ],
-          flex: const [28, 32, 16, 20, 18],
-          rows: [
-            for (final t in rows)
-              DeskRow([
-                cellText(t.name),
-                cellText(t.email),
-                statusPill(t.status),
-                cellText(t.last),
-                InkWell(
-                  onTap: () => t.status == 'Invited'
-                      ? toast(context, 'Reminder sent to ${t.name}')
-                      : _addOrEdit(t),
-                  child: Text(t.status == 'Invited' ? 'Send reminder' : 'Edit',
-                      style: ts(13, w: FontWeight.w500, color: C.blue)),
-                ),
-              ]),
-          ],
-        ),
-        Text('Sample teacher names and emails.', style: ts(12, color: C.hint)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final members = _members;
+          final rows =
+              members.where((m) => prefixNameMatch(m.name, q)).toList();
+          final invited =
+              members.where((m) => m.accountStatus == 'Invited').length;
+          final active = members.length - invited;
+          return DeskPage(
+            title: _akp ? 'Support staff (AKP)' : 'Teachers',
+            sub: '$active active - $invited invited',
+            actions: [
+              DeskButton(_akp ? 'Add support staff' : 'Add teacher',
+                  icon: Icons.add, primary: true, onTap: () => _addOrEdit())
+            ],
+            children: [
+              if (invited > 0)
+                NoteBox(Icons.error_outline,
+                    '$invited $_noun accounts have not finished setup. Send a reminder.',
+                    fg: C.amber,
+                    bg: C.amberBg,
+                    onTap: () => toast(context, 'Reminder sent to $invited')),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                    width: 320,
+                    child: TextField(
+                        onChanged: (s) => setState(() => q = s),
+                        decoration: searchDec())),
+              ),
+              DeskTable(
+                heads: [
+                  'Name',
+                  _akp ? 'Personal email' : 'School email',
+                  if (_akp) 'Category',
+                  'Status',
+                  'Last scan today',
+                  'Actions'
+                ],
+                flex: _akp
+                    ? const [22, 26, 12, 14, 14, 12]
+                    : const [26, 30, 14, 16, 14],
+                rows: [
+                  for (final m in rows)
+                    DeskRow([
+                      cellText(m.name),
+                      cellText(m.email),
+                      if (_akp) cellText(m.akpCategory ?? '-'),
+                      statusPill(m.accountStatus),
+                      cellText(m.checkIn),
+                      InkWell(
+                        onTap: () => m.accountStatus == 'Invited'
+                            ? toast(context, 'Reminder sent to ${m.name}')
+                            : _addOrEdit(m),
+                        child: Text(
+                            m.accountStatus == 'Invited'
+                                ? 'Send reminder'
+                                : 'Edit',
+                            style: ts(13, w: FontWeight.w500, color: C.blue)),
+                      ),
+                    ]),
+                ],
+              ),
+              Text('Sample names and emails.', style: ts(12, color: C.hint)),
+            ],
+          );
+        },
+      );
 }

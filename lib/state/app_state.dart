@@ -1,4 +1,14 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../services/ai_service.dart';
+import '../services/attendance_service.dart';
+import '../services/auth_service.dart';
+import '../services/offline_queue_service.dart';
+import '../services/pdf_service.dart';
+import '../services/supabase_config.dart';
 
 enum ScanOutcome { ok, late, expired, far, offline }
 
@@ -67,15 +77,57 @@ class StaffMember {
 }
 
 class AppState extends ChangeNotifier {
+  AppState({
+    AuthService? authService,
+    AttendanceService? attendanceService,
+    AiService? aiService,
+    OfflineQueueService? offlineQueueService,
+  })  : _authService = authService ?? AuthService(),
+        _attendanceService = attendanceService ?? AttendanceService(),
+        _aiService = aiService ?? AiService(),
+        _offlineQueue = offlineQueueService ?? OfflineQueueService() {
+    // Wire the offline queue flush handler directly to Damia's verifyAttendance
+    _offlineQueue.setSyncHandler((scan) async {
+      final result = await _attendanceService.verifyAttendance(
+        token: scan['qrToken'] as String,
+        action: (scan['action'] as String?) ?? 'check_in',
+        latitude: (scan['lat'] as num).toDouble(),
+        longitude: (scan['lng'] as num).toDouble(),
+        isOfflineSync: true,
+        scannedAt: DateTime.tryParse(scan['scannedAt'] as String? ?? ''),
+      );
+      if (!result.isSuccess &&
+          result.outcome != 'expired' &&
+          result.outcome != 'already_recorded') {
+        throw Exception(result.errorMessage ?? 'Sync retry needed');
+      }
+      pendingSync = (await _offlineQueue.getPendingCount()) > 0;
+      notifyListeners();
+    });
+  }
+
+  final AuthService _authService;
+  final AttendanceService _attendanceService;
+  final AiService _aiService;
+  final OfflineQueueService _offlineQueue;
+
+  RealtimeChannel? _attendanceChannel;
+
   final String schoolName = 'Sekolah Kebangsaan Paya Mebi';
 
   UserRole currentRole = UserRole.teacher;
   String language = 'English';
+  String? currentUserName;
+  String? currentUserEmail;
 
   String? checkIn = '6:42 AM';
   bool isLate = false;
   String? checkOut;
   bool pendingSync = false;
+  int pendingSyncCount = 0;
+
+  AiMonthlySummaryResult? latestAiSummary;
+  bool isLoadingSummary = false;
 
   // Configurable attendance rules (stored as minutes from midnight)
   int teacherLateMin = 6 * 60 + 50; // 6:50 AM
@@ -88,7 +140,7 @@ class AppState extends ChangeNotifier {
 
   int qrRefreshSeconds = 3; // 3, 4, or 5 seconds
 
-  // Centralized mock directory (Teachers + AKP support staff)
+  // Staff directory (falls back to seeded list until live Supabase loads)
   final List<StaffMember> staff = [
     StaffMember(
       id: 't-01',
@@ -99,82 +151,6 @@ class AppState extends ChangeNotifier {
       attendanceStatus: 'On time',
     ),
     StaffMember(
-      id: 't-02',
-      name: 'Cikgu Aina',
-      email: 'aina@moe-dl.edu.my',
-      role: UserRole.teacher,
-      checkIn: '6:42 AM',
-      attendanceStatus: 'On time',
-    ),
-    StaffMember(
-      id: 't-03',
-      name: 'Cikgu Hafiz',
-      email: 'hafiz@moe-dl.edu.my',
-      role: UserRole.teacher,
-      checkIn: '7:05 AM',
-      attendanceStatus: 'Late',
-    ),
-    StaffMember(
-      id: 't-04',
-      name: 'Cikgu Mei Ling',
-      email: 'meiling@moe-dl.edu.my',
-      role: UserRole.teacher,
-      checkIn: '6:58 AM',
-      attendanceStatus: 'Late',
-    ),
-    StaffMember(
-      id: 't-05',
-      name: 'Cikgu Daud',
-      email: 'daud@moe-dl.edu.my',
-      role: UserRole.teacher,
-      checkIn: '6:44 AM',
-      checkOut: '12:30 PM',
-      attendanceStatus: 'Left early',
-    ),
-    StaffMember(
-      id: 't-06',
-      name: 'Cikgu Siti',
-      email: 'siti@moe-dl.edu.my',
-      role: UserRole.teacher,
-      checkIn: '6:31 AM',
-      attendanceStatus: 'On time',
-    ),
-    StaffMember(
-      id: 't-07',
-      name: 'Cikgu Ramli',
-      email: 'ramli@moe-dl.edu.my',
-      role: UserRole.teacher,
-      checkIn: '6:35 AM',
-      attendanceStatus: 'On time',
-    ),
-    StaffMember(
-      id: 't-08',
-      name: 'Cikgu Jamal',
-      email: 'jamal@moe-dl.edu.my',
-      role: UserRole.teacher,
-      attendanceStatus: 'Absent',
-      location: '-',
-    ),
-    StaffMember(
-      id: 't-09',
-      name: 'Cikgu Farah',
-      email: 'farah@moe-dl.edu.my',
-      role: UserRole.teacher,
-      accountStatus: 'Invited',
-      attendanceStatus: '-',
-      location: '-',
-    ),
-    StaffMember(
-      id: 't-10',
-      name: 'Cikgu Nurul',
-      email: 'nurul@moe-dl.edu.my',
-      role: UserRole.teacher,
-      accountStatus: 'Invited',
-      attendanceStatus: '-',
-      location: '-',
-    ),
-    // Support staff (AKP): 2 IT, 2 Office, 2 Other
-    StaffMember(
       id: 'akp-01',
       name: 'En. Hafiz',
       email: 'hafiz.it@gmail.com',
@@ -182,52 +158,6 @@ class AppState extends ChangeNotifier {
       akpCategory: 'IT',
       checkIn: '7:28 AM',
       attendanceStatus: 'On time',
-    ),
-    StaffMember(
-      id: 'akp-02',
-      name: 'Cik Aisyah',
-      email: 'aisyah.it@gmail.com',
-      role: UserRole.akp,
-      akpCategory: 'IT',
-      checkIn: '7:36 AM',
-      attendanceStatus: 'Late',
-    ),
-    StaffMember(
-      id: 'akp-03',
-      name: 'Pn. Salmah',
-      email: 'salmah.office@gmail.com',
-      role: UserRole.akp,
-      akpCategory: 'Office',
-      checkIn: '7:15 AM',
-      attendanceStatus: 'On time',
-    ),
-    StaffMember(
-      id: 'akp-04',
-      name: 'En. Razak',
-      email: 'razak.office@gmail.com',
-      role: UserRole.akp,
-      akpCategory: 'Office',
-      checkIn: '7:22 AM',
-      attendanceStatus: 'On time',
-    ),
-    StaffMember(
-      id: 'akp-05',
-      name: 'En. Badrul',
-      email: 'badrul.akp@gmail.com',
-      role: UserRole.akp,
-      akpCategory: 'Other',
-      checkIn: '7:10 AM',
-      attendanceStatus: 'On time',
-    ),
-    StaffMember(
-      id: 'akp-06',
-      name: 'Pn. Liyana',
-      email: 'liyana.akp@gmail.com',
-      role: UserRole.akp,
-      akpCategory: 'Other',
-      accountStatus: 'Invited',
-      attendanceStatus: '-',
-      location: '-',
     ),
   ];
 
@@ -248,25 +178,163 @@ class AppState extends ChangeNotifier {
   int get invitedTeacherCount =>
       teachers.where((s) => s.accountStatus == 'Invited').length;
 
+  /// Call once after SupabaseConfig.initialize() to start offline sync & realtime.
+  Future<void> initializeLiveServices() async {
+    _offlineQueue.startNetworkListener();
+    pendingSyncCount = await _offlineQueue.getPendingCount();
+    pendingSync = pendingSyncCount > 0;
+    if (pendingSync) {
+      await _offlineQueue.flushQueue();
+      pendingSyncCount = await _offlineQueue.getPendingCount();
+      pendingSync = pendingSyncCount > 0;
+    }
+    await loadStaffFromSupabase();
+    subscribeToAttendanceRealtime();
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. SUPABASE AUTH (DELIMa / AKP / Admin)
+  // ---------------------------------------------------------------------------
+
+  Future<bool> signInWithSupabase({
+    required String email,
+    required String password,
+    UserRole? fallbackRole,
+  }) async {
+    try {
+      await _authService.signIn(email.trim(), password);
+      currentUserEmail = email.trim();
+
+      final profile = await _authService.fetchCurrentStaffProfile();
+      if (profile != null) {
+        currentUserName = profile['full_name'] as String?;
+        final roleStr = (profile['role'] as String? ?? '').toLowerCase();
+        if (roleStr == 'admin') {
+          currentRole = UserRole.admin;
+        } else if (roleStr == 'akp') {
+          currentRole = UserRole.akp;
+        } else {
+          currentRole = UserRole.teacher;
+        }
+      } else if (fallbackRole != null) {
+        currentRole = fallbackRole;
+      }
+
+      await initializeLiveServices();
+      return true;
+    } catch (e) {
+      debugPrint('Supabase signIn error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> signUpAkpWithSupabase({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      await _authService.signIn(email.trim(), password);
+      return await signInWithSupabase(
+        email: email,
+        password: password,
+        fallbackRole: UserRole.akp,
+      );
+    } catch (e) {
+      debugPrint('Supabase signUp error: $e');
+      return false;
+    }
+  }
+
+  Future<void> signOutSupabase() async {
+    await _attendanceChannel?.unsubscribe();
+    await _authService.signOut();
+    currentUserName = null;
+    currentUserEmail = null;
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. ADMIN CRUD, ILIKE PREFIX SEARCH & REALTIME DASHBOARD
+  // ---------------------------------------------------------------------------
+
+  Future<void> loadStaffFromSupabase({String prefixQuery = ''}) async {
+    try {
+      final client = SupabaseConfig.client;
+      var query = client.from('staff').select();
+      final trimmed = prefixQuery.trim();
+      if (trimmed.isNotEmpty) {
+        // Server-side prefix search (FR-11)
+        query = query.ilike('full_name', '$trimmed%');
+      }
+      final rows = await query.order('full_name');
+      if (rows.isNotEmpty) {
+        staff
+          ..clear()
+          ..addAll(rows.map((r) => StaffMember.fromJson(r)));
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Load staff fallback to local state: $e');
+    }
+  }
+
+  void subscribeToAttendanceRealtime() {
+    try {
+      final client = SupabaseConfig.client;
+      _attendanceChannel?.unsubscribe();
+      _attendanceChannel = client
+          .channel('public:attendance_records')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'attendance_records',
+            callback: (payload) {
+              loadStaffFromSupabase();
+            },
+          )
+          .subscribe();
+    } catch (e) {
+      debugPrint('Realtime subscription error: $e');
+    }
+  }
+
   void addStaff({
     required String name,
     required String email,
     required UserRole role,
     String? akpCategory,
   }) {
-    staff.add(
-      StaffMember(
-        id: 'staff-${DateTime.now().millisecondsSinceEpoch}',
-        name: name,
-        email: email,
-        role: role,
-        akpCategory: akpCategory,
-        accountStatus: 'Invited',
-        attendanceStatus: '-',
-        location: '-',
-      ),
+    final newMember = StaffMember(
+      id: 'staff-${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      email: email,
+      role: role,
+      akpCategory: akpCategory,
+      accountStatus: 'Invited',
+      attendanceStatus: '-',
+      location: '-',
     );
+    staff.add(newMember);
     notifyListeners();
+
+    // Persist asynchronously to Supabase
+    _insertStaffRemote(newMember);
+  }
+
+  Future<void> _insertStaffRemote(StaffMember member) async {
+    try {
+      await SupabaseConfig.client.from('staff').insert({
+        'full_name': member.name,
+        'email': member.email,
+        'role': member.role == UserRole.akp ? 'akp' : 'teacher',
+        if (member.akpCategory != null) 'akp_category': member.akpCategory,
+        'account_status': 'Invited',
+      });
+      await loadStaffFromSupabase();
+    } catch (e) {
+      debugPrint('Remote addStaff error: $e');
+    }
   }
 
   void updateStaffName(String id, String newName, String newEmail) {
@@ -275,21 +343,27 @@ class AppState extends ChangeNotifier {
     staff[idx].name = newName;
     staff[idx].email = newEmail;
     notifyListeners();
-  }
 
-  void setRole(UserRole role) {
-    currentRole = role;
-    if (role == UserRole.akp && checkIn == '6:42 AM') {
-      checkIn = '7:28 AM';
-    } else if (role == UserRole.teacher && checkIn == '7:28 AM') {
-      checkIn = '6:42 AM';
+    try {
+      SupabaseConfig.client
+          .from('staff')
+          .update({'full_name': newName, 'email': newEmail})
+          .eq('id', id)
+          .then((_) {})
+          .catchError((e) => debugPrint('Remote updateStaff error: $e'));
+    } catch (e) {
+      debugPrint('Supabase not initialized (offline/test mode): $e');
     }
-    notifyListeners();
   }
 
-  void setLanguage(String lang) {
-    language = lang;
+  Future<void> deleteStaff(String id) async {
+    staff.removeWhere((s) => s.id == id);
     notifyListeners();
+    try {
+      await SupabaseConfig.client.from('staff').delete().eq('id', id);
+    } catch (e) {
+      debugPrint('Remote deleteStaff error: $e');
+    }
   }
 
   void updateRules({
@@ -309,6 +383,204 @@ class AppState extends ChangeNotifier {
       teacherEarlyMin = earlyMin;
     }
     qrRefreshSeconds = qrSeconds;
+    notifyListeners();
+
+    try {
+      SupabaseConfig.client
+          .from('attendance_rules')
+          .upsert({
+            'role': forAkp ? 'akp' : 'teacher',
+            'late_minutes': lateMin,
+            'grace_minutes': graceMin,
+            'early_minutes': earlyMin,
+            'qr_refresh_seconds': qrSeconds,
+          })
+          .then((_) {})
+          .catchError((e) => debugPrint('Remote updateRules error: $e'));
+    } catch (e) {
+      debugPrint('Supabase not initialized (offline/test mode): $e');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. LIVE QR CAMERA + 50m GPS + OFFLINE QUEUE FALLBACK
+  // ---------------------------------------------------------------------------
+
+  Future<Position?> _getCurrentGpsPosition() async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return null;
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) return null;
+    }
+    if (permission == LocationPermission.deniedForever) return null;
+
+    return await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 6),
+      ),
+    );
+  }
+
+  /// Processes a scanned QR token from `mobile_scanner` with live GPS.
+  Future<ScanOutcome> submitQrScan({
+    required String qrToken,
+    required String action, // 'check_in' or 'check_out'
+  }) async {
+    final scannedAt = DateTime.now();
+    final timeStr = formatMinutes(scannedAt.hour * 60 + scannedAt.minute);
+
+    // 1. Obtain GPS coordinates
+    final pos = await _getCurrentGpsPosition();
+    final lat = pos?.latitude ?? 0.0;
+    final lng = pos?.longitude ?? 0.0;
+
+    // 2. Check connectivity; queue encrypted payload if offline (NFR-06)
+    final connectivity = await Connectivity().checkConnectivity();
+    final isOffline = connectivity.contains(ConnectivityResult.none);
+
+    if (isOffline) {
+      await _offlineQueue.enqueueScan(
+        qrToken: qrToken,
+        action: action,
+        lat: lat,
+        lng: lng,
+        scannedAt: scannedAt.toIso8601String(),
+      );
+      pendingSyncCount = await _offlineQueue.getPendingCount();
+      if (action == 'check_out') {
+        setCheckOut(timeStr, offline: true);
+      } else {
+        setCheckIn(timeStr, offline: true);
+      }
+      return ScanOutcome.offline;
+    }
+
+    // 3. Submit directly to Damia's `verify-attendance` Edge Function
+    try {
+      final result = await _attendanceService.verifyAttendance(
+        token: qrToken,
+        action: action,
+        latitude: lat,
+        longitude: lng,
+      );
+
+      if (result.outcome == 'expired') return ScanOutcome.expired;
+      if (result.outcome == 'far') return ScanOutcome.far;
+
+      if (result.isSuccess) {
+        final lateFlag = result.outcome == 'late';
+        if (action == 'check_out') {
+          setCheckOut(timeStr, offline: false);
+        } else {
+          setCheckIn(timeStr, late: lateFlag, offline: false);
+        }
+        return lateFlag ? ScanOutcome.late : ScanOutcome.ok;
+      }
+      return ScanOutcome.expired;
+    } catch (_) {
+      // Network timeout fallback -> save to encrypted offline queue
+      await _offlineQueue.enqueueScan(
+        qrToken: qrToken,
+        action: action,
+        lat: lat,
+        lng: lng,
+        scannedAt: scannedAt.toIso8601String(),
+      );
+      pendingSyncCount = await _offlineQueue.getPendingCount();
+      if (action == 'check_out') {
+        setCheckOut(timeStr, offline: true);
+      } else {
+        setCheckIn(timeStr, offline: true);
+      }
+      return ScanOutcome.offline;
+    }
+  }
+
+  /// Generates a fresh 3-5s QR token for UI-09 QR Display Station.
+  Future<QrTokenPayload?> fetchStationQrToken({String? schoolId}) async {
+    try {
+      return await _attendanceService.generateQrToken(schoolId: schoolId);
+    } catch (e) {
+      debugPrint('QR token fetch error: $e');
+      return null;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. AI MONTHLY SUMMARY + A4 PDF REPORT EXPORT (FR-AI-01 & FR-12)
+  // ---------------------------------------------------------------------------
+
+  Future<AiMonthlySummaryResult> fetchMonthlyAiSummary({
+    required String month, // 'YYYY-MM'
+    bool forceRefresh = false,
+  }) async {
+    isLoadingSummary = true;
+    notifyListeners();
+    try {
+      final result = await _aiService.getMonthlySummary(
+        month: month,
+        forceRefresh: forceRefresh,
+      );
+      latestAiSummary = result;
+      return result;
+    } finally {
+      isLoadingSummary = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> exportMonthlyPdfReport({
+    required String monthLabel,
+    String? aiSummaryOverride,
+  }) async {
+    final summaryText = aiSummaryOverride ??
+        (latestAiSummary != null && latestAiSummary!.insights.isNotEmpty
+            ? latestAiSummary!.insights.map((i) => '• $i').join('\n')
+            : 'Attendance summary generated for $monthLabel.');
+
+    final rows = staff.map((s) {
+      return <String, dynamic>{
+        'name': s.name,
+        'role': s.role == UserRole.akp
+            ? 'AKP (${s.akpCategory ?? 'Staff'})'
+            : 'Teacher',
+        'present':
+            s.attendanceStatus == 'On time' || s.attendanceStatus == 'Late'
+                ? '1'
+                : '0',
+        'late': s.attendanceStatus == 'Late' ? '1' : '0',
+        'early': s.attendanceStatus == 'Left early' ? '1' : '0',
+        'leave': s.attendanceStatus == 'Excused' ? '1' : '0',
+      };
+    }).toList();
+
+    await PdfService.generateAndPreviewMonthlyReport(
+      monthLabel: monthLabel,
+      attendanceRows: rows,
+      aiSummaryText: summaryText,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // EXISTING UI COMPATIBILITY METHODS (Kept intact for UI Team screens)
+  // ---------------------------------------------------------------------------
+
+  void setRole(UserRole role) {
+    currentRole = role;
+    if (role == UserRole.akp && checkIn == '6:42 AM') {
+      checkIn = '7:28 AM';
+    } else if (role == UserRole.teacher && checkIn == '7:28 AM') {
+      checkIn = '6:42 AM';
+    }
+    notifyListeners();
+  }
+
+  void setLanguage(String lang) {
+    language = lang;
     notifyListeners();
   }
 

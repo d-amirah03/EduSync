@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'core/theme.dart';
 import 'screens/auth/login_screen.dart';
+import 'package:edusync/services/supabase_config.dart';
 
-void main() => runApp(const EduSyncApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SupabaseConfig.initialize();
+
+  runApp(const EduSyncApp());
+}
 
 class EduSyncApp extends StatelessWidget {
   const EduSyncApp({super.key});

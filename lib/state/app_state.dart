@@ -119,7 +119,7 @@ class AppState extends ChangeNotifier {
   String language = 'English';
   String? currentUserName;
   String? currentUserEmail;
-
+  String? currentSchoolId;
   String? checkIn = '6:42 AM';
   bool isLate = false;
   String? checkOut;
@@ -162,11 +162,15 @@ class AppState extends ChangeNotifier {
   ];
 
   bool get isAdmin => currentRole == UserRole.admin;
+
   bool get isAkp => currentRole == UserRole.akp;
 
   String get teacherLateStr => formatMinutes(teacherLateMin);
+
   String get teacherEarlyStr => formatMinutes(teacherEarlyMin);
+
   String get akpLateStr => formatMinutes(akpLateMin);
+
   String get akpEarlyStr => formatMinutes(akpEarlyMin);
 
   List<StaffMember> get teachers =>
@@ -209,6 +213,7 @@ class AppState extends ChangeNotifier {
       final profile = await _authService.fetchCurrentStaffProfile();
       if (profile != null) {
         currentUserName = profile['full_name'] as String?;
+        currentSchoolId = profile['school_id'] as String?;
         final roleStr = (profile['role'] as String? ?? '').toLowerCase();
         if (roleStr == 'admin') {
           currentRole = UserRole.admin;
@@ -234,7 +239,7 @@ class AppState extends ChangeNotifier {
     required String password,
   }) async {
     try {
-      await _authService.signIn(email.trim(), password);
+      await _authService.signUp(email.trim(), password);
       return await signInWithSupabase(
         email: email,
         password: password,
@@ -251,6 +256,7 @@ class AppState extends ChangeNotifier {
     await _authService.signOut();
     currentUserName = null;
     currentUserEmail = null;
+    currentSchoolId = null;
     notifyListeners();
   }
 
@@ -261,7 +267,7 @@ class AppState extends ChangeNotifier {
   Future<void> loadStaffFromSupabase({String prefixQuery = ''}) async {
     try {
       final client = SupabaseConfig.client;
-      var query = client.from('staff').select();
+      var query = client.from('users').select();
       final trimmed = prefixQuery.trim();
       if (trimmed.isNotEmpty) {
         // Server-side prefix search (FR-11)
@@ -324,7 +330,12 @@ class AppState extends ChangeNotifier {
 
   Future<void> _insertStaffRemote(StaffMember member) async {
     try {
-      await SupabaseConfig.client.from('staff').insert({
+      if (currentSchoolId == null) {
+        debugPrint('Remote addStaff skip: currentSchoolId is null');
+        return;
+      }
+      await SupabaseConfig.client.from('users').insert({
+        'school_id': currentSchoolId,
         'full_name': member.name,
         'email': member.email,
         'role': member.role == UserRole.akp ? 'akp' : 'teacher',
@@ -346,7 +357,7 @@ class AppState extends ChangeNotifier {
 
     try {
       SupabaseConfig.client
-          .from('staff')
+          .from('users')
           .update({'full_name': newName, 'email': newEmail})
           .eq('id', id)
           .then((_) {})
@@ -360,7 +371,7 @@ class AppState extends ChangeNotifier {
     staff.removeWhere((s) => s.id == id);
     notifyListeners();
     try {
-      await SupabaseConfig.client.from('staff').delete().eq('id', id);
+      await SupabaseConfig.client.from('users').delete().eq('id', id);
     } catch (e) {
       debugPrint('Remote deleteStaff error: $e');
     }
@@ -385,23 +396,34 @@ class AppState extends ChangeNotifier {
     qrRefreshSeconds = qrSeconds;
     notifyListeners();
 
+    if (currentSchoolId == null) return;
+
     try {
       SupabaseConfig.client
           .from('attendance_rules')
-          .upsert({
-            'role': forAkp ? 'akp' : 'teacher',
-            'late_minutes': lateMin,
-            'grace_minutes': graceMin,
-            'early_minutes': earlyMin,
-            'qr_refresh_seconds': qrSeconds,
-          })
+          .upsert(
+            {
+              'school_id': currentSchoolId,
+              'role': forAkp ? 'akp' : 'teacher',
+              'late_after_min': lateMin,
+              'grace_period_min': graceMin,
+              'early_before_min': earlyMin,
+            },
+            onConflict: 'school_id,role',
+          )
           .then((_) {})
           .catchError((e) => debugPrint('Remote updateRules error: $e'));
+
+      SupabaseConfig.client
+          .from('schools')
+          .update({'qr_refresh_seconds': qrSeconds})
+          .eq('id', currentSchoolId!)
+          .then((_) {})
+          .catchError((e) => debugPrint('Remote updateQrSeconds error: $e'));
     } catch (e) {
       debugPrint('Supabase not initialized (offline/test mode): $e');
     }
   }
-
   // ---------------------------------------------------------------------------
   // 3. LIVE QR CAMERA + 50m GPS + OFFLINE QUEUE FALLBACK
   // ---------------------------------------------------------------------------

@@ -31,9 +31,9 @@ class AuthService {
     if (user == null) return null;
 
     final data = await _supabase
-        .from('staff_profiles')
+        .from('users')
         .select()
-        .eq('user_id', user.id)
+        .eq('auth_user_id', user.id)
         .maybeSingle();
 
     return data;

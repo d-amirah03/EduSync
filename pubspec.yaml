@@ -7,9 +7,13 @@ environment:
   sdk: '>=3.3.0 <4.0.0'
 
 dependencies:
+  connectivity_plus: ^7.3.2
   flutter:
     sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  geolocator: ^14.0.1
   google_fonts: ^6.2.1
+  mobile_scanner: ^7.5.0
   pdf: ^3.13.1
   printing: ^5.15.1
   supabase_flutter: ^2.8.4

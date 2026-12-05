@@ -8,7 +8,7 @@
 | **Lecturer** | Mdm. Nurfauza Jali |
 | **Demonstrator** | Md. Aminul Islam Rakib |
 | **Repository** | https://github.com/d-amirah03/EduSync.git |
-| **Last Updated** | 20/11/2026 |
+| **Last Updated** | 05/12/2026 |
 
 ---
 
@@ -38,6 +38,16 @@
 | **AI-08** | 20/11/2026 | Wan Adam Danish | Gemini | `lib/app_state.dart`, `lib/main.dart` (`FR-01`, `FR-10`) | Integrated Support Staff (AKP) login chip, `DELIMa ID` / `Personal email` toggle, 4-language selector bottom sheet, and live 5-rule password strength modal without adding new screens. | Tested role routing (`Teacher`, `Admin`, `Support staff`), form validation rules, and responsive mobile/desktop login behaviour. | Wan Adam Danish & Qhairunnisa (**Approved**) |
 | **AI-09** | 20/11/2026 | Qhairunnisa Shahirah | Gemini | `lib/teacher.dart`, `lib/station.dart` (`FR-03`) | Updated `TeacherHome` and `TeacherProfile` to adapt dynamically for AKP staff (`En. Hafiz`, `7:30 AM`–`4:30 PM`) and wired `StationScreen` countdown to `app.qrRefreshSeconds` (`3`–`5` seconds). | Verified offline scan queuing state, account email status cards, and live 3–5 second QR rotation timer locally. | Qhairunnisa & Abdul Rahim (**Approved**) |
 | **AI-10** | 20/11/2026 | Wan Adam Danish | Gemini | `lib/admin.dart` (`FR-10`, `FR-11`, `FR-12`) | Added in-place Attendance Rules modal (role-based check-in/out & QR timing), AKP staff directory with prefix search, and Print Preview → Sent to Printer & Full PDF dialogs. | Verified prefix search matching (`FR-11`), A4 PDF preview layout, and ran `dart format lib/`, `flutter analyze`, and `flutter test` before committing. | Wan Adam Danish & Abdul Rahim (**Approved**) |
+
+---
+
+## AI Usage Audit Log (Milestone 3)
+
+| Entry ID | Date | Member | Tool / Model | Linked Artefact / IDs | Prompt Summary | Human Verification & Refactoring Notes | Reviewer & Status |
+| :---: | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
+| **AI-11** | 03/12/2026 | Nur Damia Amirah | Gemini | `supabase/migrations/**`, `lib/services/supabase_config.dart` (`FR-01`, `FR-10`, `NFR-02`, `NFR-03`) | Generated the 8-table PostgreSQL schema (`schools`, `users`, `attendance_rules`, `attendance_records`, `leave_overrides`, `qr_tokens`, `ai_summaries`, `audit_logs`), strict RLS policies, auto-link auth trigger, demo seed data, and zero-secret `--dart-define` Supabase config. | Deployed migrations to Supabase (`ap-southeast-1`), audited with Supabase Security Advisor (`0` DB/RLS warnings), verified Realtime on `attendance_records`, and verified zero secrets in Git via `.gitignore` + `.env.example`. | Nur Damia & Abdul Rahim (**Approved**) |
+| **AI-12** | 03/12/2026 | Nur Damia Amirah | Gemini | `supabase/functions/generate-qr-token/index.ts`, `verify-attendance/index.ts`, `lib/services/attendance_service.dart` (`FR-03`, `FR-04`, `FR-05`, `FR-07`, `FR-08`, `BR-11`) | Built Supabase Edge Functions for 3–5s rotating QR tokens (with expired-token auto-cleanup) and server-side attendance verification (Haversine 50m GPS geofence, Malaysia UTC+8 timestamp, BR-11 single daily check-in/out, leave override exemption, and role-based Teacher/AKP thresholds). | Deployed both Edge Functions, live-tested `generate-qr-token` via authenticated admin JWT, and added mocked unit tests in `test/services/attendance_service_test.dart`. | Nur Damia & Abdul Rahim (**Approved**) |
+| **AI-13** | 05/12/2026 | Nur Damia Amirah | Gemini | `supabase/functions/generate-ai-summary/index.ts`, `lib/services/ai_service.dart`, `test/services/ai_service_test.dart` (`FR-AI-01`–`03`, `NFR-AI-01`–`05`) | Built server-side AI monthly attendance summariser with PDPA pseudonymisation (`TCH-01`, `AKP-01`), Gemini Flash primary (`gemini-3.8-flash`), OpenRouter (`openrouter/free`) backup, deterministic plain totals fallback, and PostgreSQL `ai_summaries` caching to minimise repeated LLM calls (Sustainability). | Live-tested against Supabase Edge Functions after migrating retired model IDs; verified `"provider": "gemini"` returned 3 concise coded insights with zero real names, confirmed `"cached": true` on repeat queries, and verified `flutter test` passes offline with mocks. | Nur Damia & Abdul Rahim (**Approved**) |
 
 ---
 

@@ -29,37 +29,58 @@ function formatMytTime(iso: string | null): string | null {
 }
 
 function extractThreeInsights(rawText: string): string[] | null {
-  try {
-    const cleaned = rawText
-      .replace(/^```json\s*/i, "")
-      .replace(/^```\s*/i, "")
-      .replace(/```$/i, "")
-      .trim();
-    const parsed = JSON.parse(cleaned);
-    if (Array.isArray(parsed?.insights) && parsed.insights.length > 0) {
-      return parsed.insights.slice(0, 3).map((s: unknown) => String(s).trim());
+  if (!rawText) return null;
+  const cleaned = rawText
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+
+  const candidates = [cleaned];
+  const objMatch = cleaned.match(/\{[\s\S]*\}/);
+  if (objMatch) candidates.push(objMatch[0]);
+  const arrMatch = cleaned.match(/\[[\s\S]*\]/);
+  if (arrMatch) candidates.push(arrMatch[0]);
+
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate);
+      if (Array.isArray(parsed?.insights) && parsed.insights.length > 0) {
+        return parsed.insights.slice(0, 3).map((s: unknown) => String(s).trim()).filter(Boolean);
+      }
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.slice(0, 3).map((s: unknown) => String(s).trim()).filter(Boolean);
+      }
+    } catch {
+      // try next candidate
     }
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed.slice(0, 3).map((s: unknown) => String(s).trim());
-    }
-  } catch {
-    const lines = rawText
-      .split("\n")
-      .map((l) => l.replace(/^[-*•\d.)\s]+/, "").trim())
-      .filter((l) => l.length > 10);
-    if (lines.length >= 1) {
-      return lines.slice(0, 3);
-    }
+  }
+
+  const lines = cleaned
+    .split("\n")
+    .map((l) => l.replace(/^[-*•\d.)\s]+/, "").trim())
+    .filter((l) => l.length > 15 && !l.startsWith("{") && !l.startsWith("}"));
+  if (lines.length >= 1) {
+    return lines.slice(0, 3);
   }
   return null;
 }
 
-async function callGemini(prompt: string, apiKey: string): Promise<string[] | null> {
+interface ProviderAttempt {
+  insights: string[] | null;
+  status: string;
+}
+
+async function callGeminiModel(
+  model: string,
+  prompt: string,
+  apiKey: string,
+): Promise<ProviderAttempt> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const timer = setTimeout(() => controller.abort(), 9000);
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -67,27 +88,47 @@ async function callGemini(prompt: string, apiKey: string): Promise<string[] | nu
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 300,
+            maxOutputTokens: 1024,
             responseMimeType: "application/json",
           },
         }),
       },
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      return { insights: null, status: `${model}:http_${res.status}:${errBody.slice(0, 120)}` };
+    }
     const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return typeof text === "string" ? extractThreeInsights(text) : null;
-  } catch {
-    return null;
+    const parts = data?.candidates?.[0]?.content?.parts;
+    const text = Array.isArray(parts)
+      ? parts.map((p: Record<string, unknown>) => String(p?.text ?? "")).join("\n").trim()
+      : "";
+    const insights = extractThreeInsights(text);
+    return { insights, status: insights ? `${model}:ok` : `${model}:parse_failed` };
+  } catch (err) {
+    return {
+      insights: null,
+      status: `${model}:error_${err instanceof Error ? err.name : "unknown"}`,
+    };
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function callOpenRouter(prompt: string, apiKey: string): Promise<string[] | null> {
+async function callGemini(prompt: string, apiKey: string): Promise<ProviderAttempt> {
+  const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"];
+  const statuses: string[] = [];
+  for (const model of models) {
+    const attempt = await callGeminiModel(model, prompt, apiKey);
+    if (attempt.insights) return attempt;
+    statuses.push(attempt.status);
+  }
+  return { insights: null, status: statuses.join(" | ") };
+}
+
+async function callOpenRouter(prompt: string, apiKey: string): Promise<ProviderAttempt> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -99,25 +140,32 @@ async function callOpenRouter(prompt: string, apiKey: string): Promise<string[] 
       },
       signal: controller.signal,
       body: JSON.stringify({
-        model: "nousresearch/hermes-3-llama-3.1-405b:free",
-        temperature: 0.2,
-        max_tokens: 300,
+        model: "openrouter/free",
+        max_tokens: 900,
         messages: [
           {
             role: "system",
             content:
-              "You are an attendance analyst for a Malaysian school. Return valid JSON only: {\"insights\": [\"sentence 1\", \"sentence 2\", \"sentence 3\"]}. Never invent staff names; use only the provided staff codes.",
+              "You are an attendance analyst for a Malaysian school. Respond ONLY with valid JSON: {\"insights\": [\"sentence 1\", \"sentence 2\", \"sentence 3\"]}. Never invent staff names; use only the provided staff codes.",
           },
           { role: "user", content: prompt },
         ],
       }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      return { insights: null, status: `openrouter/free:http_${res.status}:${errBody.slice(0, 120)}` };
+    }
     const data = await res.json();
-    const text = data?.choices?.[0]?.message?.content;
-    return typeof text === "string" ? extractThreeInsights(text) : null;
-  } catch {
-    return null;
+    const msg = data?.choices?.[0]?.message;
+    const text = String(msg?.content ?? msg?.reasoning ?? "").trim();
+    const insights = extractThreeInsights(text);
+    return { insights, status: insights ? "openrouter/free:ok" : "openrouter/free:parse_failed" };
+  } catch (err) {
+    return {
+      insights: null,
+      status: `openrouter/free:error_${err instanceof Error ? err.name : "unknown"}`,
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -285,25 +333,40 @@ Deno.serve(async (req: Request) => {
     const prompt = [
       `Analyze this pseudonymized school attendance data for month ${month}.`,
       `Return ONLY valid JSON: {"insights": ["insight 1", "insight 2", "insight 3"]}.`,
-      `Each insight must be 1 concise sentence for a school administrator highlighting recurring late arrivals, early departures, or weekday trends. Do not recommend disciplinary action.`,
+      `Each insight must be 1 concise sentence for a school administrator highlighting recurring late arrivals, early departures, or weekday trends. Use only staff codes (e.g. TCH-01, AKP-01). Do not recommend disciplinary action.`,
       `Summary totals: ${JSON.stringify(plainTotals)}`,
       `Coded records: ${JSON.stringify(pseudonymisedRecords.slice(0, 200))}`,
     ].join("\n");
 
-    const geminiKey = Deno.env.get("GEMINI_API_KEY");
-    const openRouterKey = Deno.env.get("OPENROUTER_API_KEY");
+    const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+    const openRouterKey = Deno.env.get("OPENROUTER_API_KEY")?.trim();
 
     let insights: string[] | null = null;
     let provider: "gemini" | "openrouter" | "fallback" = "fallback";
+    const diagnostics: Record<string, string> = {};
 
     if (geminiKey) {
-      insights = await callGemini(prompt, geminiKey);
-      if (insights) provider = "gemini";
+      const attempt = await callGemini(prompt, geminiKey);
+      diagnostics.gemini = attempt.status;
+      if (attempt.insights) {
+        insights = attempt.insights;
+        provider = "gemini";
+      }
+    } else {
+      diagnostics.gemini = "missing_secret";
     }
 
-    if (!insights && openRouterKey) {
-      insights = await callOpenRouter(prompt, openRouterKey);
-      if (insights) provider = "openrouter";
+    if (!insights) {
+      if (openRouterKey) {
+        const attempt = await callOpenRouter(prompt, openRouterKey);
+        diagnostics.openrouter = attempt.status;
+        if (attempt.insights) {
+          insights = attempt.insights;
+          provider = "openrouter";
+        }
+      } else {
+        diagnostics.openrouter = "missing_secret";
+      }
     }
 
     const finalInsights = insights ?? [];
@@ -326,6 +389,7 @@ Deno.serve(async (req: Request) => {
       plain_totals: plainTotals,
       provider,
       cached: false,
+      ...(provider === "fallback" ? { diagnostics } : {}),
     });
   } catch (err) {
     return jsonResponse(

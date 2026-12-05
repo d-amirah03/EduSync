@@ -12,8 +12,15 @@ class SupabaseConfig {
   SupabaseConfig._();
 
   static const String url = String.fromEnvironment('SUPABASE_URL');
-  static const String publishableKey =
+  static const String _publishableKey =
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const String _legacyAnonKey =
+      String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  /// Active client key (prefers `SUPABASE_PUBLISHABLE_KEY`, falls back to
+  /// `SUPABASE_ANON_KEY` if supplied under the legacy flag name).
+  static String get publishableKey =>
+      _publishableKey.isNotEmpty ? _publishableKey : _legacyAnonKey;
 
   /// Returns true when both Supabase URL and Publishable Key are provided.
   static bool get isConfigured => url.isNotEmpty && publishableKey.isNotEmpty;

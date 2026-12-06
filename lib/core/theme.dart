@@ -249,8 +249,7 @@ class LineRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration:
             BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
-        child:
-            Row(children: [
+        child: Row(children: [
           Text(left, style: ts(14)),
           const SizedBox(width: 12),
           Expanded(

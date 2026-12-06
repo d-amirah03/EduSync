@@ -33,6 +33,22 @@ bool prefixNameMatch(String fullName, String query) {
   return n.split(RegExp(r'\s+')).any((part) => part.startsWith(q));
 }
 
+String _todayMytDateStr() {
+  final myt = DateTime.now().toUtc().add(const Duration(hours: 8));
+  final y = myt.year.toString().padLeft(4, '0');
+  final m = myt.month.toString().padLeft(2, '0');
+  final d = myt.day.toString().padLeft(2, '0');
+  return '$y-$m-$d';
+}
+
+String _formatMytIso(dynamic iso) {
+  if (iso == null) return '-';
+  final parsed = DateTime.tryParse(iso.toString());
+  if (parsed == null) return '-';
+  final myt = parsed.toUtc().add(const Duration(hours: 8));
+  return formatMinutes(myt.hour * 60 + myt.minute);
+}
+
 class StaffMember {
   final String id;
   String name;
@@ -41,7 +57,8 @@ class StaffMember {
   final String?
       akpCategory; // 'IT', 'Office', 'Other' for AKP; null for teachers
   String accountStatus; // 'Active' or 'Invited'
-  String attendanceStatus; // 'On time', 'Late', 'Left early', 'Absent', '-'
+  String
+      attendanceStatus; // 'On time', 'Late', 'Left early', 'Excused', 'Absent', '-'
   String checkIn;
   String checkOut;
   String location;
@@ -86,7 +103,7 @@ class AppState extends ChangeNotifier {
         _attendanceService = attendanceService ?? AttendanceService(),
         _aiService = aiService ?? AiService(),
         _offlineQueue = offlineQueueService ?? OfflineQueueService() {
-    // Wire the offline queue flush handler directly to Damia's verifyAttendance
+    // Wire the offline queue flush handler directly to verifyAttendance
     _offlineQueue.setSyncHandler((scan) async {
       final result = await _attendanceService.verifyAttendance(
         token: scan['qrToken'] as String,
@@ -113,10 +130,11 @@ class AppState extends ChangeNotifier {
 
   RealtimeChannel? _attendanceChannel;
 
-  final String schoolName = 'Sekolah Kebangsaan Paya Mebi';
+  String schoolName = 'Sekolah Kebangsaan Paya Mebi';
 
   UserRole currentRole = UserRole.teacher;
   String language = 'English';
+  String? currentUserId;
   String? currentUserName;
   String? currentUserEmail;
   String? currentSchoolId;
@@ -192,6 +210,7 @@ class AppState extends ChangeNotifier {
       pendingSyncCount = await _offlineQueue.getPendingCount();
       pendingSync = pendingSyncCount > 0;
     }
+    await loadRulesFromSupabase();
     await loadStaffFromSupabase();
     subscribeToAttendanceRealtime();
     notifyListeners();
@@ -212,6 +231,7 @@ class AppState extends ChangeNotifier {
 
       final profile = await _authService.fetchCurrentStaffProfile();
       if (profile != null) {
+        currentUserId = profile['id']?.toString();
         currentUserName = profile['full_name'] as String?;
         currentSchoolId = profile['school_id'] as String?;
         final roleStr = (profile['role'] as String? ?? '').toLowerCase();
@@ -254,30 +274,156 @@ class AppState extends ChangeNotifier {
   Future<void> signOutSupabase() async {
     await _attendanceChannel?.unsubscribe();
     await _authService.signOut();
+    currentUserId = null;
     currentUserName = null;
     currentUserEmail = null;
     currentSchoolId = null;
+    latestAiSummary = null;
     notifyListeners();
   }
 
   // ---------------------------------------------------------------------------
-  // 2. ADMIN CRUD, ILIKE PREFIX SEARCH & REALTIME DASHBOARD
+  // 2. ADMIN CRUD, ILIKE PREFIX SEARCH, RULES & REALTIME DASHBOARD
   // ---------------------------------------------------------------------------
 
-  Future<void> loadStaffFromSupabase({String prefixQuery = ''}) async {
+  Future<void> loadRulesFromSupabase() async {
+    if (!SupabaseConfig.isConfigured || currentSchoolId == null) return;
     try {
       final client = SupabaseConfig.client;
-      var query = client.from('users').select();
+
+      final schoolRow = await client
+          .from('schools')
+          .select('name, qr_refresh_seconds')
+          .eq('id', currentSchoolId!)
+          .maybeSingle();
+      if (schoolRow != null) {
+        final name = schoolRow['name'] as String?;
+        if (name != null && name.isNotEmpty) schoolName = name;
+        final qr = schoolRow['qr_refresh_seconds'] as int?;
+        if (qr != null) qrRefreshSeconds = qr;
+      }
+
+      final ruleRows = await client
+          .from('attendance_rules')
+          .select('role, late_after_min, grace_period_min, early_before_min')
+          .eq('school_id', currentSchoolId!);
+      for (final r in ruleRows) {
+        final role = (r['role'] as String? ?? '').toLowerCase();
+        if (role == 'akp') {
+          akpLateMin = (r['late_after_min'] as num?)?.toInt() ?? akpLateMin;
+          akpGraceMin = (r['grace_period_min'] as num?)?.toInt() ?? akpGraceMin;
+          akpEarlyMin = (r['early_before_min'] as num?)?.toInt() ?? akpEarlyMin;
+        } else if (role == 'teacher') {
+          teacherLateMin =
+              (r['late_after_min'] as num?)?.toInt() ?? teacherLateMin;
+          teacherGraceMin =
+              (r['grace_period_min'] as num?)?.toInt() ?? teacherGraceMin;
+          teacherEarlyMin =
+              (r['early_before_min'] as num?)?.toInt() ?? teacherEarlyMin;
+        }
+      }
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Load rules fallback to defaults: $e');
+    }
+  }
+
+  Future<void> loadStaffFromSupabase({String prefixQuery = ''}) async {
+    if (!SupabaseConfig.isConfigured) return;
+    try {
+      final client = SupabaseConfig.client;
+      final todayStr = _todayMytDateStr();
+
+      var userQuery = client.from('users').select().neq('role', 'admin');
       final trimmed = prefixQuery.trim();
       if (trimmed.isNotEmpty) {
         // Server-side prefix search (FR-11)
-        query = query.ilike('full_name', '$trimmed%');
+        userQuery = userQuery.ilike('full_name', '$trimmed%');
       }
-      final rows = await query.order('full_name');
-      if (rows.isNotEmpty) {
+      final userRows = await userQuery.order('full_name');
+
+      final recordRows = await client
+          .from('attendance_records')
+          .select(
+              'user_id, check_in_at, check_out_at, is_late, is_early, distance_metres')
+          .eq('attendance_date', todayStr);
+
+      final leaveRows = await client
+          .from('leave_overrides')
+          .select('user_id')
+          .eq('leave_date', todayStr);
+
+      final recordsByUser = <String, Map<String, dynamic>>{
+        for (final r in recordRows) r['user_id'].toString(): r,
+      };
+      final leaveUserIds = <String>{
+        for (final l in leaveRows) l['user_id'].toString(),
+      };
+
+      // Sync the signed-in teacher/AKP's own today's status
+      if (currentUserId != null && !isAdmin) {
+        final myRec = recordsByUser[currentUserId!];
+        if (myRec != null) {
+          final inStr = _formatMytIso(myRec['check_in_at']);
+          final outStr = _formatMytIso(myRec['check_out_at']);
+          checkIn = inStr == '-' ? null : inStr;
+          checkOut = outStr == '-' ? null : outStr;
+          isLate = myRec['is_late'] == true;
+        } else {
+          checkIn = null;
+          checkOut = null;
+          isLate = false;
+        }
+      }
+
+      if (userRows.isNotEmpty) {
         staff
           ..clear()
-          ..addAll(rows.map((r) => StaffMember.fromJson(r)));
+          ..addAll(userRows.map((u) {
+            final uid = u['id'].toString();
+            final rec = recordsByUser[uid];
+            final hasLeave = leaveUserIds.contains(uid);
+            final accountStatus = u['account_status'] as String? ?? 'Active';
+            final inStr = _formatMytIso(rec?['check_in_at']);
+            final outStr = _formatMytIso(rec?['check_out_at']);
+
+            String attendanceStatus;
+            if (hasLeave) {
+              attendanceStatus = 'Excused';
+            } else if (rec != null) {
+              if (rec['is_early'] == true) {
+                attendanceStatus = 'Left early';
+              } else if (rec['is_late'] == true) {
+                attendanceStatus = 'Late';
+              } else {
+                attendanceStatus = 'On time';
+              }
+            } else if (accountStatus == 'Invited') {
+              attendanceStatus = '-';
+            } else {
+              attendanceStatus = 'Absent';
+            }
+
+            String locationStatus;
+            if (hasLeave) {
+              locationStatus = 'Approved leave / out-station';
+            } else if (rec != null) {
+              final dist = rec['distance_metres'];
+              locationStatus = dist is num
+                  ? 'Verified (${dist.toStringAsFixed(0)} m)'
+                  : 'Verified (within 50 m)';
+            } else {
+              locationStatus = '-';
+            }
+
+            return StaffMember.fromJson({
+              ...u,
+              'check_in_str': inStr,
+              'check_out_str': outStr,
+              'attendance_status': attendanceStatus,
+              'location_status': locationStatus,
+            });
+          }));
         notifyListeners();
       }
     } catch (e) {
@@ -286,6 +432,7 @@ class AppState extends ChangeNotifier {
   }
 
   void subscribeToAttendanceRealtime() {
+    if (!SupabaseConfig.isConfigured) return;
     try {
       final client = SupabaseConfig.client;
       _attendanceChannel?.unsubscribe();
@@ -424,6 +571,7 @@ class AppState extends ChangeNotifier {
       debugPrint('Supabase not initialized (offline/test mode): $e');
     }
   }
+
   // ---------------------------------------------------------------------------
   // 3. LIVE QR CAMERA + 50m GPS + OFFLINE QUEUE FALLBACK
   // ---------------------------------------------------------------------------
@@ -481,7 +629,7 @@ class AppState extends ChangeNotifier {
       return ScanOutcome.offline;
     }
 
-    // 3. Submit directly to Damia's `verify-attendance` Edge Function
+    // 3. Submit directly to `verify-attendance` Edge Function
     try {
       final result = await _attendanceService.verifyAttendance(
         token: qrToken,

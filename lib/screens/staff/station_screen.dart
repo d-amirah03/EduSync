@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
+import '../../services/supabase_config.dart';
 import '../../state/app_state.dart';
 
 const _days = [
@@ -29,14 +30,13 @@ const _months = [
 ];
 
 /// Formats [d] as a 12-hour clock time, e.g. "6:42 AM", for the station clock.
-/// Formats [d] as a full date, e.g. "Tuesday, 1 December 2026".
-
 String fmtTime(DateTime d) {
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
   final m = d.minute.toString().padLeft(2, '0');
   return '$h:$m ${d.hour < 12 ? 'AM' : 'PM'}';
 }
 
+/// Formats [d] as a full date, e.g. "Tuesday, 1 December 2026".
 String fmtDate(DateTime d) =>
     '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';
 
@@ -45,7 +45,6 @@ String fmtDate(DateTime d) =>
 /// Shows the school name, a live clock and a QR code that changes every
 /// [AppState.qrRefreshSeconds] (3 to 5 s), so a screenshot of an old code
 /// cannot be reused for proxy attendance.
-
 class StationScreen extends StatefulWidget {
   const StationScreen({super.key});
   @override
@@ -54,16 +53,37 @@ class StationScreen extends StatefulWidget {
 
 class _StationScreenState extends State<StationScreen> {
   DateTime now = DateTime.now();
+  late int total;
   late int left;
   int seed = 1;
+  String? _liveToken;
+  bool _fetching = false;
   Timer? timer;
 
-  int get total => app.qrRefreshSeconds;
+  Future<void> _refreshToken() async {
+    if (!SupabaseConfig.isConfigured || _fetching) return;
+    _fetching = true;
+    try {
+      final payload =
+          await app.fetchStationQrToken(schoolId: app.currentSchoolId);
+      if (!mounted || payload == null) return;
+      setState(() {
+        _liveToken = payload.token;
+        seed = payload.token.hashCode;
+        total = payload.refreshSeconds;
+        left = payload.refreshSeconds;
+      });
+    } finally {
+      _fetching = false;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    total = app.qrRefreshSeconds;
     left = total;
+    _refreshToken();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       setState(() {
         now = DateTime.now();
@@ -71,6 +91,9 @@ class _StationScreenState extends State<StationScreen> {
         if (left <= 0) {
           left = total;
           seed++;
+          if (SupabaseConfig.isConfigured) {
+            _refreshToken();
+          }
         }
       });
     });
@@ -109,7 +132,9 @@ class _StationScreenState extends State<StationScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-              'New QR code every ${total}s (3 to 5 seconds). Next code in ${left}s',
+              _liveToken != null
+                  ? 'Live QR token synced every ${total}s · Next code in ${left}s'
+                  : 'New QR code every ${total}s (3 to 5 seconds). Next code in ${left}s',
               style: ts(14, color: C.hint)),
         ],
       );
@@ -179,9 +204,8 @@ class _StationScreenState extends State<StationScreen> {
 
 /// Draws a placeholder QR-style pattern from [seed].
 ///
-/// Prototype only: the pattern is random and cannot be scanned. In M3 it is
-/// replaced by a real QR code of the rotating HMAC token (SDS Section 2.1).
-
+/// Replace with `qr_flutter`'s `QrImageView(data: _liveToken!)` once
+/// `qr_flutter` is added to `pubspec.yaml` for physical camera scanning.
 class QrPainter extends CustomPainter {
   final int seed;
   QrPainter(this.seed);

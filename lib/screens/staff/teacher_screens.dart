@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/theme.dart';
+import '../../services/supabase_config.dart';
 import '../../state/app_state.dart';
 import 'results_screens.dart';
 import '../auth/account_screens.dart';
@@ -27,7 +29,6 @@ String shortDate(DateTime d) {
 
 /// Staff home screen (UI-02): today's check-in and check-out status and the
 /// main Scan button (FR-01, FR-02). Rebuilds from [AppState] after each scan.
-
 class TeacherShell extends StatefulWidget {
   const TeacherShell({super.key});
   @override
@@ -65,6 +66,8 @@ class TeacherHome extends StatelessWidget {
         listenable: app,
         builder: (context, _) {
           final akp = app.isAkp;
+          final displayName =
+              app.currentUserName ?? (akp ? 'En. Hafiz' : 'Cikgu Zanibah');
           final inDone = app.checkIn != null;
           final outDone = app.checkOut != null;
           final label = !inDone
@@ -78,10 +81,7 @@ class TeacherHome extends StatelessWidget {
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(shortDate(DateTime.now()), style: ts(12, color: C.muted)),
               const SizedBox(height: 2),
-              Text(
-                  akp
-                      ? 'Good morning, En. Hafiz'
-                      : 'Good morning, Cikgu Zanibah',
+              Text('Good morning, $displayName',
                   style: ts(20, w: FontWeight.w600)),
               if (akp) ...[
                 const SizedBox(height: 6),
@@ -208,6 +208,7 @@ class ScanScreen extends StatefulWidget {
 class _ScanScreenState extends State<ScanScreen> {
   ScanOutcome outcome = ScanOutcome.ok;
   bool done = false;
+  bool _submitting = false;
 
   static const _labels = {
     ScanOutcome.ok: 'On time',
@@ -219,6 +220,37 @@ class _ScanScreenState extends State<ScanScreen> {
 
   void _push(Widget w) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+
+  Future<void> _handleLiveScan(String rawToken) async {
+    if (done || _submitting) return;
+    setState(() => _submitting = true);
+    final action = widget.checkingOut ? 'check_out' : 'check_in';
+    final result = await app.submitQrScan(qrToken: rawToken, action: action);
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    final now = DateTime.now();
+    final timeStr = formatMinutes(now.hour * 60 + now.minute);
+    switch (result) {
+      case ScanOutcome.ok:
+      case ScanOutcome.late:
+        if (widget.checkingOut) {
+          setState(() => done = true);
+        } else {
+          _push(checkedInResult(late: result == ScanOutcome.late));
+        }
+        break;
+      case ScanOutcome.expired:
+        _push(expiredResult());
+        break;
+      case ScanOutcome.far:
+        _push(farResult());
+        break;
+      case ScanOutcome.offline:
+        _push(offlineResult(timeStr));
+        break;
+    }
+  }
 
   void scan() {
     if (done) return;
@@ -264,32 +296,66 @@ class _ScanScreenState extends State<ScanScreen> {
       ]);
 
   @override
-  Widget build(BuildContext context) => Screen(
-        child: PageBody(
-          footer: [
-            if (done)
-              AppButton('Done',
-                  onTap: () =>
-                      Navigator.of(context).popUntil((r) => r.isFirst)),
-          ],
-          children: [
-            const BackHeader('Scan QR code'),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 40),
-              decoration: BoxDecoration(
-                  color: C.surface, borderRadius: BorderRadius.circular(16)),
-              child: Center(
-                child: GestureDetector(
-                  onTap: scan,
-                  child: DashedBox(
-                      size: 150,
-                      child: Icon(Icons.qr_code_2, size: 60, color: C.hint)),
-                ),
-              ),
+  Widget build(BuildContext context) {
+    final liveCamera = SupabaseConfig.isConfigured && !done;
+    return Screen(
+      child: PageBody(
+        footer: [
+          if (done)
+            AppButton('Done',
+                onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)),
+        ],
+        children: [
+          const BackHeader('Scan QR code'),
+          Container(
+            padding: EdgeInsets.symmetric(vertical: liveCamera ? 24 : 40),
+            decoration: BoxDecoration(
+                color: C.surface, borderRadius: BorderRadius.circular(16)),
+            child: Center(
+              child: liveCamera
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        width: 240,
+                        height: 240,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            MobileScanner(
+                              onDetect: (capture) {
+                                if (capture.barcodes.isEmpty) return;
+                                final raw = capture.barcodes.first.rawValue;
+                                if (raw != null && raw.isNotEmpty) {
+                                  _handleLiveScan(raw);
+                                }
+                              },
+                            ),
+                            if (_submitting)
+                              const ColoredBox(
+                                color: Colors.black54,
+                                child:
+                                    Center(child: CircularProgressIndicator()),
+                              ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : GestureDetector(
+                      onTap: scan,
+                      child: DashedBox(
+                          size: 150,
+                          child:
+                              Icon(Icons.qr_code_2, size: 60, color: C.hint)),
+                    ),
             ),
-            if (!done) ...[
-              Text('Tap the scan frame to scan the station QR code.',
-                  style: ts(13, color: C.muted)),
+          ),
+          if (!done) ...[
+            Text(
+                liveCamera
+                    ? 'Point your camera at the school QR display station.'
+                    : 'Tap the scan frame to scan the station QR code.',
+                style: ts(13, color: C.muted)),
+            if (!liveCamera) ...[
               Text('Demo: choose what happens when you scan',
                   style: ts(12, color: C.hint)),
               Wrap(spacing: 8, runSpacing: 4, children: [
@@ -301,27 +367,28 @@ class _ScanScreenState extends State<ScanScreen> {
                     onSelected: (_) => setState(() => outcome = o),
                   ),
               ]),
-            ] else ...[
-              Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: gap([
-                    _check(Icons.check, 'QR code is valid'),
-                    _check(Icons.place_outlined,
-                        'Location verified (within 50 m)'),
-                    _check(Icons.schedule, 'Checked out at ${app.checkOut}'),
-                  ], 10)),
             ],
-            NoteBox(Icons.error_outline,
-                "No signal? Your scan is saved on this phone and syncs when you're back online.",
-                fg: C.amber, bg: C.amberBg),
+          ] else ...[
+            Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: gap([
+                  _check(Icons.check, 'QR code is valid'),
+                  _check(
+                      Icons.place_outlined, 'Location verified (within 50 m)'),
+                  _check(Icons.schedule, 'Checked out at ${app.checkOut}'),
+                ], 10)),
           ],
-        ),
-      );
+          NoteBox(Icons.error_outline,
+              "No signal? Your scan is saved on this phone and syncs when you're back online.",
+              fg: C.amber, bg: C.amberBg),
+        ],
+      ),
+    );
+  }
 }
 
 /// Personal attendance history (UI-06, FR-11) with this month's late and
 /// early-leave counts. Red rows mark late arrivals or early departures.
-
 class TeacherHistory extends StatelessWidget {
   const TeacherHistory({super.key});
   @override
@@ -373,7 +440,6 @@ class TeacherHistory extends StatelessWidget {
 
 /// Monthly personal record with flagged days and PDF export or print
 /// (UI-06, FR-11, FR-12).
-
 class MyRecordScreen extends StatelessWidget {
   const MyRecordScreen({super.key});
 
@@ -414,7 +480,8 @@ class MyRecordScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final who = app.isAkp ? 'En. Hafiz (AKP)' : 'Cikgu Zanibah';
+    final who = app.currentUserName ??
+        (app.isAkp ? 'En. Hafiz (AKP)' : 'Cikgu Zanibah');
     final code = app.isAkp ? 'EH' : 'CZ';
     return Screen(
       child: PageBody(

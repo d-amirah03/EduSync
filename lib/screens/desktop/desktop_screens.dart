@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
+import '../../services/supabase_config.dart';
 import '../staff/station_screen.dart';
 import '../auth/login_screen.dart';
 import '../../state/app_state.dart';
@@ -227,6 +228,7 @@ class _DesktopLoginState extends State<DesktopLogin> {
   final _formKey = GlobalKey<FormState>();
   final email = TextEditingController();
   final pass = TextEditingController();
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -273,11 +275,34 @@ class _DesktopLoginState extends State<DesktopLogin> {
     return null;
   }
 
-  void _signIn() {
+  Future<void> _signIn() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _loading) return;
 
-    app.setRole(UserRole.admin);
+    if (SupabaseConfig.isConfigured) {
+      setState(() => _loading = true);
+      final ok = await app.signInWithSupabase(
+        email: email.text,
+        password: pass.text,
+        fallbackRole: UserRole.admin,
+      );
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (!ok) {
+        toast(context, 'Invalid administrator credentials');
+        return;
+      }
+      if (!app.isAdmin) {
+        await app.signOutSupabase();
+        if (!mounted) return;
+        toast(context, 'Administrator account required for desktop dashboard');
+        return;
+      }
+    } else {
+      app.setRole(UserRole.admin);
+    }
+
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const DesktopShell()));
   }
@@ -334,8 +359,12 @@ class _DesktopLoginState extends State<DesktopLogin> {
                             validator: _validatePassword,
                             decoration: _dec('Password')),
                         const SizedBox(height: 14),
-                        DeskButton('Sign in',
-                            primary: true, fill: true, onTap: _signIn),
+                        DeskButton(
+                          _loading ? 'Signing in...' : 'Sign in',
+                          primary: true,
+                          fill: true,
+                          onTap: _loading ? null : _signIn,
+                        ),
                         const SizedBox(height: 14),
                         Center(
                             child: Text(
@@ -459,11 +488,15 @@ class _DesktopShellState extends State<DesktopShell> {
               alignment: Alignment.centerLeft, child: ThemeIconButton()),
           PopupMenuButton<String>(
             tooltip: '',
-            onSelected: (v) {
+            onSelected: (v) async {
               if (v == 'qr') {
                 Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const StationScreen()));
               } else {
+                if (SupabaseConfig.isConfigured) {
+                  await app.signOutSupabase();
+                }
+                if (!mounted) return;
                 Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(builder: (_) => const LoginScreen()),
                     (r) => false);
@@ -491,7 +524,7 @@ class _DesktopShellState extends State<DesktopShell> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('School administrator',
+                      Text(app.currentUserName ?? 'School administrator',
                           style: ts(13, w: FontWeight.w500),
                           overflow: TextOverflow.ellipsis),
                       Text(app.schoolName,
@@ -587,7 +620,7 @@ class _DeskDashboardState extends State<DeskDashboard> {
                           setState(() => day = s);
                           if (s != 'Today') {
                             toast(context,
-                                'Sample data is only available for today');
+                                'Live dashboard displays today\'s attendance');
                           }
                         })),
               ]),
@@ -619,7 +652,7 @@ class _DeskDashboardState extends State<DeskDashboard> {
               Text(
                   "Red marks a late arrival or early departure using each role's rules: "
                   'teachers ${app.teacherLateStr} / ${app.teacherEarlyStr}, '
-                  'AKP staff ${app.akpLateStr} / ${app.akpEarlyStr}. Sample data.',
+                  'AKP staff ${app.akpLateStr} / ${app.akpEarlyStr}.',
                   style: ts(12, color: C.hint)),
             ],
           );
@@ -670,7 +703,7 @@ class DeskReports extends StatefulWidget {
 
 class _DeskReportsState extends State<DeskReports> {
   static const _all = 'All staff';
-  String range = '1 Oct - 31 Oct 2026';
+  String range = '1 Dec - 31 Dec 2026';
   String person = _all;
   String type = 'Monthly summary + daily log';
   bool ready = false;
@@ -699,6 +732,15 @@ class _DeskReportsState extends State<DeskReports> {
       locationText: app.schoolName,
       rows: rows,
     )));
+  }
+
+  Future<void> _exportPdf() async {
+    setState(() => ready = true);
+    if (SupabaseConfig.isConfigured) {
+      await app.exportMonthlyPdfReport(monthLabel: range);
+    } else {
+      _openPreview();
+    }
   }
 
   @override
@@ -745,8 +787,9 @@ class _DeskReportsState extends State<DeskReports> {
                         PickerField(
                             value: range,
                             options: const [
+                              '1 Dec - 31 Dec 2026',
+                              '1 Nov - 30 Nov 2026',
                               '1 Oct - 31 Oct 2026',
-                              '1 Sep - 30 Sep 2026'
                             ],
                             onChanged: (v) => setState(() => range = v)),
                         const SizedBox(height: 14),
@@ -769,7 +812,7 @@ class _DeskReportsState extends State<DeskReports> {
                             icon: Icons.download,
                             primary: true,
                             fill: true,
-                            onTap: _openPreview),
+                            onTap: _exportPdf),
                         const SizedBox(height: 10),
                         DeskButton('Print',
                             icon: Icons.print_outlined,
@@ -816,8 +859,8 @@ class _DeskReportsState extends State<DeskReports> {
                           ),
                           const SizedBox(height: 14),
                           Text(
-                              'Sample data: ${rows.length} of ${app.staff.length} staff shown. '
-                              'Export PDF opens the print preview with signature lines.',
+                              '${rows.length} of ${app.staff.length} staff shown. '
+                              'Export PDF generates the A4 report with AI summary & signature lines.',
                               style: ts(12, color: C.hint)),
                         ]),
                   ),
@@ -842,14 +885,37 @@ class DeskAi extends StatefulWidget {
 }
 
 class _DeskAiState extends State<DeskAi> {
-  bool loading = false;
+  String get _currentMonth {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  }
 
-  Future<void> _regen() async {
-    setState(() => loading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
+  @override
+  void initState() {
+    super.initState();
+    if (SupabaseConfig.isConfigured && app.latestAiSummary == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _regen(forceRefresh: false);
+      });
+    }
+  }
+
+  Future<void> _regen({bool forceRefresh = true}) async {
+    if (!SupabaseConfig.isConfigured) {
+      toast(context, 'Sample AI summary (connect Supabase for live insights)');
+      return;
+    }
+    final res = await app.fetchMonthlyAiSummary(
+      month: _currentMonth,
+      forceRefresh: forceRefresh,
+    );
     if (!mounted) return;
-    setState(() => loading = false);
-    toast(context, 'Summary regenerated');
+    toast(
+      context,
+      res.cached
+          ? 'Loaded cached summary (${res.provider})'
+          : 'Summary generated (${res.provider})',
+    );
   }
 
   Widget _bullet(String t) =>
@@ -859,102 +925,148 @@ class _DeskAiState extends State<DeskAi> {
         Expanded(child: Text(t, style: ts(14))),
       ]);
 
-  Widget _bar(String day, int v) => Expanded(
-        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-          Text('$v', style: ts(13, color: C.muted)),
-          const SizedBox(height: 6),
-          Container(
-            height: v * 28.0,
-            margin: const EdgeInsets.symmetric(horizontal: 17),
-            decoration: BoxDecoration(
-                color: C.blue, borderRadius: BorderRadius.circular(6)),
-          ),
-          const SizedBox(height: 8),
-          Text(day, style: ts(13, color: C.muted)),
-        ]),
-      );
+  Widget _bar(String day, int v, int maxVal) {
+    final scale = maxVal > 0 ? (180.0 / maxVal) : 28.0;
+    return Expanded(
+      child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Text('$v', style: ts(13, color: C.muted)),
+        const SizedBox(height: 6),
+        Container(
+          height: (v * scale).clamp(4.0, 190.0),
+          margin: const EdgeInsets.symmetric(horizontal: 17),
+          decoration: BoxDecoration(
+              color: C.blue, borderRadius: BorderRadius.circular(6)),
+        ),
+        const SizedBox(height: 8),
+        Text(day, style: ts(13, color: C.muted)),
+      ]),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => DeskPage(
-        title: 'AI attendance summary',
-        sub: 'October 2026 - 42 teachers',
-        actions: [
-          DeskButton('Regenerate summary',
-              icon: Icons.auto_awesome,
-              primary: true,
-              onTap: loading ? null : _regen),
-          DeskButton('Export PDF',
-              icon: Icons.download,
-              onTap: () => toast(context, 'AI_Summary_Oct2026.pdf saved')),
-        ],
-        children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              flex: 594,
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: cardDeco(),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Key insights', style: ts(15, w: FontWeight.w500)),
-                      const SizedBox(height: 16),
-                      if (loading)
-                        const Padding(
-                            padding: EdgeInsets.all(32),
-                            child: Center(child: CircularProgressIndicator()))
-                      else
-                        ...gap([
-                          _bullet(
-                              'Late arrivals rose from 9 to 17 this month, mostly on Mondays.'),
-                          _bullet(
-                              '6 early departures, 4 of them on Fridays before 12:50 PM.'),
-                          _bullet(
-                              'One teacher accounts for 5 of the late arrivals. The rest of the staff were mostly on time.'),
-                        ], 14),
-                      const SizedBox(height: 18),
-                      NoteBox(Icons.lock_outline,
-                          'Names are replaced with codes before data is sent to the AI service.',
-                          fg: C.green, bg: C.greenBg),
-                      const SizedBox(height: 14),
-                      NoteBox(Icons.error_outline,
-                          'If the AI service is unavailable, the report shows the plain totals table instead.',
-                          fg: C.amber, bg: C.amberBg),
-                    ]),
-              ),
-            ),
-            const SizedBox(width: 20),
-            Expanded(
-              flex: 520,
-              child: Container(
-                padding: const EdgeInsets.all(25),
-                decoration: cardDeco(),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Late arrivals by weekday (October)',
-                          style: ts(14, w: FontWeight.w500)),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        height: 260,
-                        child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              _bar('Mon', 7),
-                              _bar('Tue', 3),
-                              _bar('Wed', 2),
-                              _bar('Thu', 2),
-                              _bar('Fri', 3),
-                            ]),
-                      ),
-                      const SizedBox(height: 14),
-                      Text('Sample data. Totals: 17 late arrivals.',
-                          style: ts(12, color: C.hint)),
-                    ]),
-              ),
-            ),
-          ]),
-        ],
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final summary = app.latestAiSummary;
+          final loading = app.isLoadingSummary;
+
+          final List<String> insights;
+          if (summary == null) {
+            insights = const [
+              'Late arrivals rose from 9 to 17 this month, mostly on Mondays.',
+              '6 early departures, 4 of them on Fridays before 12:50 PM.',
+              'One teacher accounts for 5 of the late arrivals. The rest of the staff were mostly on time.',
+            ];
+          } else if (summary.insights.isNotEmpty) {
+            insights = summary.insights;
+          } else {
+            insights = [
+              summary.message ??
+                  'Plain totals fallback active: ${summary.plainTotals['total_records'] ?? 0} records, '
+                      '${summary.plainTotals['late'] ?? 0} late, '
+                      '${summary.plainTotals['early_departures'] ?? 0} early.',
+            ];
+          }
+
+          final rawWb = summary?.plainTotals['weekday_breakdown'];
+          final wb = rawWb is Map ? rawWb : const {};
+          int lateFor(String d, int fallback) {
+            final entry = wb[d];
+            if (entry is Map && entry['late'] is num) {
+              return (entry['late'] as num).toInt();
+            }
+            return summary == null ? fallback : 0;
+          }
+
+          final counts = {
+            'Mon': lateFor('Mon', 7),
+            'Tue': lateFor('Tue', 3),
+            'Wed': lateFor('Wed', 2),
+            'Thu': lateFor('Thu', 2),
+            'Fri': lateFor('Fri', 3),
+          };
+          final maxLate = counts.values.reduce((a, b) => a > b ? a : b);
+          final totalLate = summary == null
+              ? 17
+              : (summary.plainTotals['late'] as num? ?? 0).toInt();
+          final subtitle = summary != null
+              ? '${summary.month} · ${app.staff.length} staff · Provider: ${summary.provider}${summary.cached ? ' (cached)' : ''}'
+              : '$_currentMonth · ${app.staff.length} staff (sample)';
+
+          return DeskPage(
+            title: 'AI attendance summary',
+            sub: subtitle,
+            actions: [
+              DeskButton('Regenerate summary',
+                  icon: Icons.auto_awesome,
+                  primary: true,
+                  onTap: loading ? null : () => _regen(forceRefresh: true)),
+              DeskButton('Export PDF', icon: Icons.download, onTap: () async {
+                await app.exportMonthlyPdfReport(monthLabel: _currentMonth);
+              }),
+            ],
+            children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  flex: 594,
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: cardDeco(),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text('Key insights',
+                              style: ts(15, w: FontWeight.w500)),
+                          const SizedBox(height: 16),
+                          if (loading)
+                            const Padding(
+                                padding: EdgeInsets.all(32),
+                                child:
+                                    Center(child: CircularProgressIndicator()))
+                          else
+                            ...gap([for (final i in insights) _bullet(i)], 14),
+                          const SizedBox(height: 18),
+                          NoteBox(Icons.lock_outline,
+                              'Names are replaced with codes before data is sent to the AI service.',
+                              fg: C.green, bg: C.greenBg),
+                          const SizedBox(height: 14),
+                          NoteBox(Icons.error_outline,
+                              'If the AI service is unavailable, the report shows the plain totals table instead.',
+                              fg: C.amber, bg: C.amberBg),
+                        ]),
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  flex: 520,
+                  child: Container(
+                    padding: const EdgeInsets.all(25),
+                    decoration: cardDeco(),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Late arrivals by weekday ($_currentMonth)',
+                              style: ts(14, w: FontWeight.w500)),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            height: 260,
+                            child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  for (final e in counts.entries)
+                                    _bar(e.key, e.value, maxLate),
+                                ]),
+                          ),
+                          const SizedBox(height: 14),
+                          Text('Totals: $totalLate late arrivals.',
+                              style: ts(12, color: C.hint)),
+                        ]),
+                  ),
+                ),
+              ]),
+            ],
+          );
+        },
       );
 }
 
@@ -1157,7 +1269,8 @@ class _DeskTeachersState extends State<DeskTeachers> {
                     ]),
                 ],
               ),
-              Text('Sample names and emails.', style: ts(12, color: C.hint)),
+              Text('Live directory from Supabase when connected.',
+                  style: ts(12, color: C.hint)),
             ],
           );
         },

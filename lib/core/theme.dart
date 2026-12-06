@@ -164,7 +164,7 @@ class AppButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             if (icon != null) ...[
               Icon(icon, size: 18, color: fg),
@@ -250,10 +250,17 @@ class LineRow extends StatelessWidget {
         decoration:
             BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
         child:
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Row(children: [
           Text(left, style: ts(14)),
-          Text(right,
-              style: ts(14, w: FontWeight.w500, color: rightColor ?? C.ink)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              right,
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
+              style: ts(14, w: FontWeight.w500, color: rightColor ?? C.ink),
+            ),
+          ),
         ]),
       );
 }

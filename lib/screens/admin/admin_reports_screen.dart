@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../core/theme.dart'; // Shared UI widgets and colors
-import '../../state/app_state.dart'; // Shared app state (rules, language)
-import 'print_screens.dart'; // Print & PDF preview screen
+import '../../core/theme.dart';
+import '../../services/supabase_config.dart';
+import '../../state/app_state.dart';
+import 'print_screens.dart';
 
-// Available report templates in the report selection dialog
 enum _ReportType {
   dailyAttendance('Daily attendance summary'),
   monthlyStaff('Monthly staff attendance'),
@@ -11,27 +11,6 @@ enum _ReportType {
 
   final String label;
   const _ReportType(this.label);
-}
-
-// Single row of attendance report data with coded ID and staff name
-class _ReportEntry {
-  final String codedId;
-  final String staffName;
-  final String roleGroup; // 'Teacher' or 'AKP'
-  final String dateStr; // YYYY-MM-DD for date-range filtering
-  final bool present;
-  final bool late;
-  final bool early;
-
-  const _ReportEntry({
-    required this.codedId,
-    required this.staffName,
-    required this.roleGroup,
-    required this.dateStr,
-    required this.present,
-    required this.late,
-    required this.early,
-  });
 }
 
 // Keep class name and `showBack` parameter intact for existing callers
@@ -44,7 +23,6 @@ class AdminReports extends StatefulWidget {
 }
 
 class _AdminReportsState extends State<AdminReports> {
-  // Controls the prefix filter input for names, coded IDs, or role groups
   final TextEditingController _prefixController = TextEditingController();
 
   _ReportType _selectedType = _ReportType.dailyAttendance;
@@ -54,60 +32,18 @@ class _AdminReportsState extends State<AdminReports> {
   );
   String _prefixFilter = '';
 
-  // Generated report state
   bool _reportReady = false;
-  List<_ReportEntry> _generatedRows = const [];
+  bool _generating = false;
+  List<StaffMember> _generatedRows = const [];
   List<String> _aiInsights = const [];
   bool _usedFallbackTotals = false;
 
-  // Sample report dataset with teacher and AKP staff names
-  final List<_ReportEntry> _sampleData = const [
-    _ReportEntry(
-      codedId: 'STF-101',
-      staffName: 'AMINAH BINTI YUSOF',
-      roleGroup: 'Teacher',
-      dateStr: '2026-12-01',
-      present: true,
-      late: false,
-      early: false,
-    ),
-    _ReportEntry(
-      codedId: 'STF-102',
-      staffName: 'BADRUL BIN ISMAIL',
-      roleGroup: 'Teacher',
-      dateStr: '2026-12-01',
-      present: true,
-      late: true,
-      early: false,
-    ),
-    _ReportEntry(
-      codedId: 'STF-201',
-      staffName: 'HAFIZ BIN RAZAK',
-      roleGroup: 'AKP',
-      dateStr: '2026-12-01',
-      present: true,
-      late: false,
-      early: true,
-    ),
-    _ReportEntry(
-      codedId: 'STF-202',
-      staffName: 'SALMAH BINTI DAUD',
-      roleGroup: 'AKP',
-      dateStr: '2026-12-02',
-      present: false,
-      late: false,
-      early: false,
-    ),
-  ];
-
   @override
   void dispose() {
-    // Dispose controller cleanly when leaving the screen
     _prefixController.dispose();
     super.dispose();
   }
 
-  // Format DateTime as YYYY-MM-DD for easy comparison
   String _formatDate(DateTime d) {
     final y = d.year.toString().padLeft(4, '0');
     final m = d.month.toString().padLeft(2, '0');
@@ -115,72 +51,60 @@ class _AdminReportsState extends State<AdminReports> {
     return '$y-$m-$day';
   }
 
-  // Prefix match helper: checks starting letters (never uses .contains())
-  bool _matchesPrefix(_ReportEntry entry, String rawPrefix) {
+  String _formatMonth(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
+
+  bool _matchesPrefix(StaffMember member, String rawPrefix) {
     final p = rawPrefix.trim().toLowerCase();
     if (p.isEmpty) return true;
-
-    final nameLower = entry.staffName.toLowerCase();
-    final nameWords = nameLower.split(RegExp(r'\s+'));
-    final matchesNameWord = nameWords.any((word) => word.startsWith(p));
-
-    return nameLower.startsWith(p) ||
-        matchesNameWord ||
-        entry.codedId.toLowerCase().startsWith(p) ||
-        entry.roleGroup.toLowerCase().startsWith(p);
+    final roleLabel = member.role == UserRole.akp ? 'akp' : 'teacher';
+    return prefixNameMatch(member.name, p) ||
+        member.id.toLowerCase().startsWith(p) ||
+        roleLabel.startsWith(p);
   }
 
-  // Filter rows by selected date range and prefix filter
-  List<_ReportEntry> _collectFilteredRows() {
-    final startStr = _formatDate(_dateRange.start);
-    final endStr = _formatDate(_dateRange.end);
-
-    return _sampleData.where((row) {
-      final inRange = row.dateStr.compareTo(startStr) >= 0 &&
-          row.dateStr.compareTo(endStr) <= 0;
-      if (!inRange) return false;
-
+  List<StaffMember> _collectFilteredRows() {
+    return app.staff.where((row) {
       if (_selectedType == _ReportType.punctualityAudit &&
-          !(row.late || row.early)) {
+          row.attendanceStatus != 'Late' &&
+          row.attendanceStatus != 'Left early') {
         return false;
       }
-
       return _matchesPrefix(row, _prefixFilter);
     }).toList();
   }
 
-  // Build up to 3 concise insights from rows, or fall back to plain totals
-  ({List<String> insights, bool fallback}) _buildAiSummary(
-    List<_ReportEntry> rows,
+  ({List<String> insights, bool fallback}) _buildLocalSummary(
+    List<StaffMember> rows,
   ) {
     if (rows.isEmpty) {
       return (insights: const [], fallback: true);
     }
 
-    final presentCount = rows.where((r) => r.present).length;
-    final lateCount = rows.where((r) => r.late).length;
-    final earlyCount = rows.where((r) => r.early).length;
+    final presentCount = rows.where((r) => r.checkIn != '-').length;
+    final lateCount = rows.where((r) => r.attendanceStatus == 'Late').length;
+    final earlyCount =
+        rows.where((r) => r.attendanceStatus == 'Left early').length;
 
-    // Plain totals fallback when no violations exist
     if (lateCount == 0 && earlyCount == 0) {
       return (
         insights: [
-          'Plain totals: ${rows.length} records · $presentCount present · 0 late · 0 early.',
+          'Plain totals: ${rows.length} staff · $presentCount present · 0 late · 0 early.',
         ],
         fallback: true,
       );
     }
 
-    final insights = <String>[
-      'Staff scope (${rows.map((r) => r.codedId).take(3).join(", ")}): $presentCount of ${rows.length} records present.',
-      'Punctuality check: $lateCount late arrival(s) and $earlyCount early departure(s) in selected window.',
-      'Rule reference: Teacher late after ${app.teacherLateStr}; AKP late after ${app.akpLateStr}.',
-    ];
-
-    return (insights: insights.take(3).toList(), fallback: false);
+    return (
+      insights: [
+        'Staff scope: $presentCount of ${rows.length} staff checked in.',
+        'Punctuality check: $lateCount late arrival(s) and $earlyCount early departure(s).',
+        'Rule reference: Teacher late after ${app.teacherLateStr}; AKP late after ${app.akpLateStr}.',
+      ],
+      fallback: false,
+    );
   }
 
-  // Open dialog to choose which report type to generate
   Future<void> _openReportSelectionDialog() async {
     var tempType = _selectedType;
 
@@ -204,17 +128,19 @@ class _AdminReportsState extends State<AdminReports> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final type in _ReportType.values)
-                    RadioListTile<_ReportType>(
+                    ListTile(
                       contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        tempType == type
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        color: tempType == type ? C.blue : C.muted,
+                      ),
                       title: Text(type.label, style: ts(14)),
-                      value: type,
-                      groupValue: tempType,
-                      onChanged: (val) {
-                        if (val != null) {
-                          setDialogState(() {
-                            tempType = val;
-                          });
-                        }
+                      onTap: () {
+                        setDialogState(() {
+                          tempType = type;
+                        });
                       },
                     ),
                 ],
@@ -247,7 +173,6 @@ class _AdminReportsState extends State<AdminReports> {
     }
   }
 
-  // Pick start and end date range
   Future<void> _pickDateRange() async {
     final picked = await showDateRangePicker(
       context: context,
@@ -264,8 +189,7 @@ class _AdminReportsState extends State<AdminReports> {
     }
   }
 
-  // Generate report and block empty reports from being marked ready
-  void _generateReport() {
+  Future<void> _generateReport() async {
     final rows = _collectFilteredRows();
     if (rows.isEmpty) {
       setState(() {
@@ -278,7 +202,25 @@ class _AdminReportsState extends State<AdminReports> {
       return;
     }
 
-    final summary = _buildAiSummary(rows);
+    if (SupabaseConfig.isConfigured) {
+      setState(() => _generating = true);
+      final aiRes = await app.fetchMonthlyAiSummary(
+        month: _formatMonth(_dateRange.start),
+      );
+      if (!mounted) return;
+      final local = _buildLocalSummary(rows);
+      setState(() {
+        _generating = false;
+        _generatedRows = rows;
+        _aiInsights =
+            aiRes.insights.isNotEmpty ? aiRes.insights : local.insights;
+        _usedFallbackTotals = !aiRes.isAiGenerated;
+        _reportReady = true;
+      });
+      return;
+    }
+
+    final summary = _buildLocalSummary(rows);
     setState(() {
       _generatedRows = rows;
       _aiInsights = summary.insights;
@@ -287,17 +229,26 @@ class _AdminReportsState extends State<AdminReports> {
     });
   }
 
-  // Navigate to PrintPreviewScreen with teacher & AKP staff names
-  void _openPrintPreview() {
+  Future<void> _openPrintPreview() async {
     if (!_reportReady || _generatedRows.isEmpty) return;
 
+    final rangeLabel =
+        '${_formatDate(_dateRange.start)} to ${_formatDate(_dateRange.end)}';
+    if (SupabaseConfig.isConfigured) {
+      await app.exportMonthlyPdfReport(
+        monthLabel: rangeLabel,
+        aiSummaryOverride: _aiInsights.map((i) => '• $i').join('\n'),
+      );
+      return;
+    }
+
     final printRows = [
-      for (var i = 0; i < _generatedRows.length; i++)
+      for (final s in _generatedRows)
         AttendancePrintRow(
-          staffNo: '${102368 + i}',
-          name: _generatedRows[i].staffName,
-          checkIn: _generatedRows[i].present ? '07:10:00 AM' : '--:--:--',
-          checkOut: null,
+          staffNo: s.id.toUpperCase(),
+          name: s.name,
+          checkIn: s.checkIn == '-' ? '--:--:--' : s.checkIn,
+          checkOut: s.checkOut == '-' ? null : s.checkOut,
         ),
     ];
 
@@ -309,7 +260,7 @@ class _AdminReportsState extends State<AdminReports> {
           sessionText: _prefixFilter.trim().isEmpty
               ? 'All Filtered Staff'
               : 'Prefix: ${_prefixFilter.trim()}',
-          locationText: 'Main Campus',
+          locationText: app.schoolName,
           rows: printRows,
         ),
       ),
@@ -318,7 +269,6 @@ class _AdminReportsState extends State<AdminReports> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild when shared `app` state changes
     return ListenableBuilder(
       listenable: app,
       builder: (context, _) {
@@ -329,9 +279,9 @@ class _AdminReportsState extends State<AdminReports> {
         final body = PageBody(
           footer: [
             AppButton(
-              'Generate report',
+              _generating ? 'Generating...' : 'Generate report',
               icon: Icons.summarize_outlined,
-              onTap: _generateReport,
+              onTap: _generating ? null : _generateReport,
             ),
             AppButton(
               'Report Ready · Print Preview',
@@ -351,7 +301,6 @@ class _AdminReportsState extends State<AdminReports> {
                 bg: _reportReady ? C.greenBg : C.blueBg,
               ),
             ),
-            // Report type selector & date range controls
             LineRow('Report type', _selectedType.label),
             Row(
               children: [
@@ -375,7 +324,6 @@ class _AdminReportsState extends State<AdminReports> {
               ],
             ),
             Text('Range: $rangeLabel', style: ts(12, color: C.muted)),
-            // Prefix filter for staff names, coded IDs, or role group
             TextField(
               controller: _prefixController,
               style: ts(14),
@@ -386,7 +334,7 @@ class _AdminReportsState extends State<AdminReports> {
                 });
               },
               decoration: InputDecoration(
-                hintText: 'Filter prefix (name, STF-1, STF-2, Teacher, AKP)...',
+                hintText: 'Filter prefix (name, Teacher, AKP)...',
                 hintStyle: ts(13, color: C.hint),
                 prefixIcon: Icon(
                   Icons.filter_alt_outlined,
@@ -405,11 +353,10 @@ class _AdminReportsState extends State<AdminReports> {
                 ),
               ),
             ),
-            // Empty report guard message
             if (previewRows.isEmpty)
               NoteBox(
                 Icons.warning_amber_rounded,
-                'Empty report: no attendance records match this date range or prefix. Adjust filters before generating.',
+                'Empty report: no attendance records match this filter. Adjust filters before generating.',
                 fg: C.amber,
                 bg: C.amberBg,
               )
@@ -420,7 +367,6 @@ class _AdminReportsState extends State<AdminReports> {
                 fg: C.blue,
                 bg: C.blueBg,
               ),
-            // AI Summary / fallback output once generated
             if (_reportReady) ...[
               NoteBox(
                 Icons.auto_awesome_outlined,

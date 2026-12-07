@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
+import '../../services/supabase_config.dart';
 import '../../state/app_state.dart';
 import '../staff/teacher_screens.dart';
 import '../staff/station_screen.dart';
@@ -22,6 +23,7 @@ class _LoginScreenState extends State<LoginScreen> {
   String role = 'Teacher';
   bool usePersonalEmail = false;
   bool hidePassword = true;
+  bool _loading = false;
   final email = TextEditingController();
   final pass = TextEditingController();
 
@@ -124,23 +126,37 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void _signIn() {
+  Future<void> _signIn() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _loading) return;
 
-    if (role == 'Admin') {
-      app.setRole(UserRole.admin);
-      Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const AdminShell()));
-    } else if (role == 'Support staff') {
-      app.setRole(UserRole.akp);
-      Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const TeacherShell()));
+    final selectedRole = role == 'Admin'
+        ? UserRole.admin
+        : (role == 'Support staff' ? UserRole.akp : UserRole.teacher);
+
+    if (SupabaseConfig.isConfigured) {
+      setState(() => _loading = true);
+      final ok = await app.signInWithSupabase(
+        email: email.text,
+        password: pass.text,
+        fallbackRole: selectedRole,
+      );
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (!ok) {
+        toast(context, 'Invalid email or password. Please try again.');
+        return;
+      }
     } else {
-      app.setRole(UserRole.teacher);
-      Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const TeacherShell()));
+      app.setRole(selectedRole);
     }
+
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => app.isAdmin ? const AdminShell() : const TeacherShell(),
+      ),
+    );
   }
 
   @override
@@ -282,7 +298,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: ts(12, w: FontWeight.w500, color: C.blue)),
                         ),
                       ),
-                      AppButton('Sign in', onTap: _signIn),
+                      AppButton(
+                        _loading ? 'Signing in...' : 'Sign in',
+                        onTap: _loading ? null : _signIn,
+                      ),
                       const SizedBox(height: 12),
                       Center(
                           child: Text('New here? Ask your admin to add you.',

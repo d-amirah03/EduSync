@@ -1,28 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../core/theme.dart'; // Shared UI widgets and colors
-import '../../state/app_state.dart'; // Shared app state (shift rules, language)
+import '../../core/theme.dart';
+import '../../state/app_state.dart';
 
-// Filter chip options for the AKP list
 enum _AkpCategory { all, it, office, other }
-
-// Model representing one AKP support staff member
-class _AkpStaffMember {
-  final String id;
-  final String name;
-  final String unit; // 'IT', 'Office', or 'Other'
-  final String email;
-  final String roleSubtitle;
-  final String status; // 'Active' or 'Invited'
-
-  const _AkpStaffMember({
-    required this.id,
-    required this.name,
-    required this.unit,
-    required this.email,
-    required this.roleSubtitle,
-    required this.status,
-  });
-}
 
 // Keep class name intact for navigation from admin screens
 class AdminAkpScreen extends StatefulWidget {
@@ -33,92 +13,39 @@ class AdminAkpScreen extends StatefulWidget {
 }
 
 class _AdminAkpScreenState extends State<AdminAkpScreen> {
-  // Currently selected filter chip
   _AkpCategory _selectedCategory = _AkpCategory.all;
 
-  // Initial AKP staff list (grows when new staff are added via dialog)
-  final List<_AkpStaffMember> _akpStaff = [
-    const _AkpStaffMember(
-      id: 'AKP-01',
-      name: 'Hafiz bin Razak',
-      unit: 'IT',
-      email: 'hafiz.razak@gmail.com',
-      roleSubtitle: 'IT Support',
-      status: 'Active',
-    ),
-    const _AkpStaffMember(
-      id: 'AKP-02',
-      name: 'Nadia binti Salleh',
-      unit: 'IT',
-      email: 'nadia.salleh@yahoo.com',
-      roleSubtitle: 'Lab & AV Technician',
-      status: 'Active',
-    ),
-    const _AkpStaffMember(
-      id: 'AKP-03',
-      name: 'Salmah binti Daud',
-      unit: 'Office',
-      email: 'salmah.daud@gmail.com',
-      roleSubtitle: 'Senior Clerk',
-      status: 'Active',
-    ),
-    const _AkpStaffMember(
-      id: 'AKP-04',
-      name: 'Farid bin Hassan',
-      unit: 'Office',
-      email: 'farid.hassan@gmail.com',
-      roleSubtitle: 'Finance Assistant',
-      status: 'Active',
-    ),
-    const _AkpStaffMember(
-      id: 'AKP-05',
-      name: 'Mei Ling Tan',
-      unit: 'Other',
-      email: 'meiling.tan@gmail.com',
-      roleSubtitle: 'Preschool Assistant',
-      status: 'Active',
-    ),
-    const _AkpStaffMember(
-      id: 'AKP-06',
-      name: 'Roslan bin Awang',
-      unit: 'Other',
-      email: 'roslan.awang@gmail.com',
-      roleSubtitle: 'School Operations',
-      status: 'Invited',
-    ),
-  ];
+  int _countForUnit(List<StaffMember> list, String unit) => list
+      .where(
+          (m) => (m.akpCategory ?? 'Other').toLowerCase() == unit.toLowerCase())
+      .length;
 
-  // Count how many AKP staff belong to a specific unit ('IT', 'Office', 'Other')
-  int _countForUnit(String unit) =>
-      _akpStaff.where((m) => m.unit.toLowerCase() == unit.toLowerCase()).length;
-
-  // Return only AKP staff matching the active chip filter
-  List<_AkpStaffMember> get _filteredStaff {
+  List<StaffMember> _filteredStaff(List<StaffMember> list) {
     switch (_selectedCategory) {
       case _AkpCategory.all:
-        return List<_AkpStaffMember>.unmodifiable(_akpStaff);
+        return list;
       case _AkpCategory.it:
-        return _akpStaff.where((m) => m.unit == 'IT').toList();
+        return list.where((m) => m.akpCategory == 'IT').toList();
       case _AkpCategory.office:
-        return _akpStaff.where((m) => m.unit == 'Office').toList();
+        return list.where((m) => m.akpCategory == 'Office').toList();
       case _AkpCategory.other:
-        return _akpStaff.where((m) => m.unit == 'Other').toList();
+        return list
+            .where((m) => m.akpCategory == null || m.akpCategory == 'Other')
+            .toList();
     }
   }
 
-  // Open popup dialog to add a new AKP staff member
   Future<void> _openAddAkpDialog() async {
     final nameController = TextEditingController();
     final emailController = TextEditingController();
-    final roleController = TextEditingController();
     var selectedUnit = 'IT';
     String? errorText;
 
     try {
-      final created = await showDialog<_AkpStaffMember>(
+      final result =
+          await showDialog<({String name, String email, String unit})>(
         context: context,
         builder: (dialogContext) {
-          // StatefulBuilder lets the dialog update form fields/errors locally
           return StatefulBuilder(
             builder: (context, setDialogState) {
               return AlertDialog(
@@ -165,25 +92,12 @@ class _AdminAkpScreenState extends State<AdminAkpScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: roleController,
-                        style: ts(14),
-                        decoration: InputDecoration(
-                          labelText: 'Job role / title',
-                          hintText: 'e.g. Clerk or Preschool Assistant',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
                       const SizedBox(height: 12),
                       Text(
                         'Unit / Category',
                         style: ts(12, w: FontWeight.w500, color: C.muted),
                       ),
                       const SizedBox(height: 6),
-                      // Dropdown picker for unit category
                       PickerField(
                         value: selectedUnit,
                         options: const ['IT', 'Office', 'Other'],
@@ -215,10 +129,8 @@ class _AdminAkpScreenState extends State<AdminAkpScreen> {
                     style: FilledButton.styleFrom(backgroundColor: C.primary),
                     onPressed: () {
                       final name = nameController.text.trim();
-                      final email = emailController.text.trim();
-                      final role = roleController.text.trim();
+                      final email = emailController.text.trim().toLowerCase();
 
-                      // Require name and email before adding the staff member
                       if (name.isEmpty || email.isEmpty) {
                         setDialogState(() {
                           errorText =
@@ -227,17 +139,8 @@ class _AdminAkpScreenState extends State<AdminAkpScreen> {
                         return;
                       }
 
-                      final nextIndex = _akpStaff.length + 1;
-                      final member = _AkpStaffMember(
-                        id: 'AKP-${nextIndex.toString().padLeft(2, '0')}',
-                        name: name,
-                        unit: selectedUnit,
-                        email: email,
-                        roleSubtitle:
-                            role.isEmpty ? '$selectedUnit Support Staff' : role,
-                        status: 'Invited',
-                      );
-                      Navigator.of(dialogContext).pop(member);
+                      Navigator.of(dialogContext)
+                          .pop((name: name, email: email, unit: selectedUnit));
                     },
                     child: Text(
                       'Add staff',
@@ -251,34 +154,33 @@ class _AdminAkpScreenState extends State<AdminAkpScreen> {
         },
       );
 
-      // Save the newly added AKP member and refresh the UI
-      if (created != null && mounted) {
-        setState(() {
-          _akpStaff.add(created);
-        });
-        toast(context, 'Added ${created.name} (${created.unit})');
+      if (result != null && mounted) {
+        app.addStaff(
+          name: result.name,
+          email: result.email,
+          role: UserRole.akp,
+          akpCategory: result.unit,
+        );
+        toast(context, 'Added ${result.name} (${result.unit})');
       }
     } finally {
-      // Dispose controllers to prevent memory leaks or modal disposal crashes
       nameController.dispose();
       emailController.dispose();
-      roleController.dispose();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild automatically when shared `app` state notifies listeners
     return ListenableBuilder(
       listenable: app,
       builder: (context, _) {
-        final totalCount = _akpStaff.length;
-        final itCount = _countForUnit('IT');
-        final officeCount = _countForUnit('Office');
-        final otherCount = _countForUnit('Other');
-        final visibleStaff = _filteredStaff;
+        final akpList = app.akpStaff;
+        final totalCount = akpList.length;
+        final itCount = _countForUnit(akpList, 'IT');
+        final officeCount = _countForUnit(akpList, 'Office');
+        final otherCount = _countForUnit(akpList, 'Other');
+        final visibleStaff = _filteredStaff(akpList);
 
-        // Live chip labels and counts calculated from current list
         final chips = <({
           _AkpCategory category,
           String label,
@@ -311,7 +213,6 @@ class _AdminAkpScreenState extends State<AdminAkpScreen> {
                   bg: C.blueBg,
                 ),
               ),
-              // Summary cards at the top
               Row(
                 children: [
                   Expanded(child: StatCard('Total AKP', '$totalCount')),
@@ -321,7 +222,6 @@ class _AdminAkpScreenState extends State<AdminAkpScreen> {
                   ),
                 ],
               ),
-              // Category filter chips with live counts
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -356,7 +256,6 @@ class _AdminAkpScreenState extends State<AdminAkpScreen> {
                     ),
                 ],
               ),
-              // Empty message or list of filtered AKP staff cards
               if (visibleStaff.isEmpty)
                 NoteBox(
                   Icons.info_outline,
@@ -382,14 +281,14 @@ class _AdminAkpScreenState extends State<AdminAkpScreen> {
   }
 }
 
-// Single row/card displaying one AKP staff member
 class _AkpStaffTile extends StatelessWidget {
-  final _AkpStaffMember member;
+  final StaffMember member;
   const _AkpStaffTile({required this.member});
 
   @override
   Widget build(BuildContext context) {
-    final isInvited = member.status == 'Invited';
+    final isInvited = member.accountStatus == 'Invited';
+    final unit = member.akpCategory ?? 'Other';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -404,7 +303,7 @@ class _AkpStaffTile extends StatelessWidget {
             radius: 18,
             backgroundColor: C.blueBg,
             child: Text(
-              member.unit.substring(0, 1).toUpperCase(),
+              unit.substring(0, 1).toUpperCase(),
               style: ts(13, w: FontWeight.w600, color: C.blue),
             ),
           ),
@@ -416,7 +315,7 @@ class _AkpStaffTile extends StatelessWidget {
                 Text(member.name, style: ts(14, w: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(
-                  '${member.roleSubtitle} · ${member.unit}',
+                  'Support Staff · $unit',
                   style: ts(12, color: C.muted),
                 ),
                 const SizedBox(height: 2),

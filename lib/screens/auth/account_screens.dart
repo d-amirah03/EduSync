@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
+import '../../services/supabase_config.dart';
 import '../../state/app_state.dart';
 import 'login_screen.dart';
 
@@ -268,21 +269,38 @@ class AccountScreen extends StatelessWidget {
       builder: (context, _) {
         final isAdmin = app.isAdmin;
         final isAkp = app.isAkp;
-        final initials = isAdmin ? 'SA' : (isAkp ? 'EH' : 'CZ');
-        final name = isAdmin
-            ? 'School administrator'
-            : (isAkp ? 'En. Hafiz' : 'Cikgu Zanibah');
+        final name = app.currentUserName ??
+            (isAdmin
+                ? 'School administrator'
+                : (isAkp ? 'En. Hafiz' : 'Cikgu Zanibah'));
+        final parts = name
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((p) => p.isNotEmpty)
+            .toList();
+        final initials = parts.length >= 2
+            ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+            : (isAdmin ? 'SA' : (isAkp ? 'EH' : 'CZ'));
         final subtitle = isAdmin
             ? app.schoolName
             : (isAkp ? 'Support staff (AKP)' : 'Teacher');
+        final primaryEmail = app.currentUserEmail ??
+            (isAdmin ? 'admin.skpm@moe-dl.edu.my' : 'zanibah@moe-dl.edu.my');
+        final personalEmail = isAkp
+            ? (app.currentUserEmail ?? 'hafiz.it@gmail.com')
+            : (isAdmin ? 'pkp.payamebi@gmail.com' : 'zanibah.kawi@gmail.com');
 
         return PageBody(
           footer: [
-            AppButton('Sign out',
-                outlined: true,
-                onTap: () => Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (r) => false)),
+            AppButton('Sign out', outlined: true, onTap: () async {
+              if (SupabaseConfig.isConfigured) {
+                await app.signOutSupabase();
+              }
+              if (!context.mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (r) => false);
+            }),
           ],
           children: [
             if (showBack)
@@ -359,11 +377,7 @@ class AccountScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                        isAdmin
-                            ? 'admin.skpm@moe-dl.edu.my'
-                            : 'zanibah@moe-dl.edu.my',
-                        style: ts(12, color: C.muted)),
+                    Text(primaryEmail, style: ts(12, color: C.muted)),
                     Divider(height: 20, color: C.line),
                   ],
                   Row(
@@ -376,13 +390,7 @@ class AccountScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                      isAdmin
-                          ? 'pkp.payamebi@gmail.com'
-                          : (isAkp
-                              ? 'hafiz.it@gmail.com'
-                              : 'zanibah.kawi@gmail.com'),
-                      style: ts(12, color: C.muted)),
+                  Text(personalEmail, style: ts(12, color: C.muted)),
                 ],
               ),
             ),

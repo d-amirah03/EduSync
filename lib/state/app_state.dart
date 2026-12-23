@@ -10,7 +10,7 @@ import '../services/offline_queue_service.dart';
 import '../services/pdf_service.dart';
 import '../services/supabase_config.dart';
 
-enum ScanOutcome { ok, late, expired, far, offline }
+enum ScanOutcome { ok, late, expired, far, alreadyRecorded, offline }
 
 enum UserRole { teacher, admin, akp }
 
@@ -640,6 +640,10 @@ class AppState extends ChangeNotifier {
 
       if (result.outcome == 'expired') return ScanOutcome.expired;
       if (result.outcome == 'far') return ScanOutcome.far;
+      // BR-11: one check-in and one check-out per day (D-23).
+      if (result.outcome == 'already_recorded') {
+        return ScanOutcome.alreadyRecorded;
+      }
 
       if (result.isSuccess) {
         final lateFlag = result.outcome == 'late';

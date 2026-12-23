@@ -215,6 +215,7 @@ class _ScanScreenState extends State<ScanScreen> {
     ScanOutcome.late: 'Late',
     ScanOutcome.expired: 'QR expired',
     ScanOutcome.far: 'Too far',
+    ScanOutcome.alreadyRecorded: 'Already recorded',
     ScanOutcome.offline: 'No signal',
   };
 
@@ -245,6 +246,9 @@ class _ScanScreenState extends State<ScanScreen> {
         break;
       case ScanOutcome.far:
         _push(farResult());
+        break;
+      case ScanOutcome.alreadyRecorded:
+        _push(alreadyRecordedResult());
         break;
       case ScanOutcome.offline:
         _push(offlineResult(timeStr));
@@ -277,6 +281,9 @@ class _ScanScreenState extends State<ScanScreen> {
       case ScanOutcome.far:
         _push(farResult());
         break;
+      case ScanOutcome.alreadyRecorded:
+        _push(alreadyRecordedResult());
+        break;
       case ScanOutcome.offline:
         if (out) {
           app.setCheckOut(outTime, offline: true);
@@ -292,7 +299,7 @@ class _ScanScreenState extends State<ScanScreen> {
   Widget _check(IconData icon, String text) => Row(children: [
         Icon(icon, size: 18, color: C.green),
         const SizedBox(width: 8),
-        Text(text, style: ts(14, color: C.green)),
+        Flexible(child: Text(text, style: ts(14, color: C.green))),
       ]);
 
   @override

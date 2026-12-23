@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../services/supabase_config.dart';
@@ -560,7 +562,11 @@ class _DesktopShellState extends State<DesktopShell> {
 // ---------- D2 dashboard ----------
 class DeskDashboard extends StatefulWidget {
   final VoidCallback onExport;
-  const DeskDashboard({super.key, required this.onExport});
+
+  /// Optional connectivity stream, used by tests. In a live build the
+  /// dashboard listens to connectivity_plus itself (FR-06 exception 2).
+  final Stream<List<ConnectivityResult>>? connectivity;
+  const DeskDashboard({super.key, required this.onExport, this.connectivity});
   @override
   State<DeskDashboard> createState() => _DeskDashboardState();
 }
@@ -568,6 +574,35 @@ class DeskDashboard extends StatefulWidget {
 class _DeskDashboardState extends State<DeskDashboard> {
   String q = '';
   String day = 'Today';
+  bool _offline = false;
+  StreamSubscription<List<ConnectivityResult>>? _netSub;
+
+  @override
+  void initState() {
+    super.initState();
+    final stream = widget.connectivity ??
+        (SupabaseConfig.isConfigured
+            ? Connectivity().onConnectivityChanged
+            : null);
+    _netSub = stream?.listen(_onNetwork, onError: (_) {});
+  }
+
+  /// Shows the "connection lost" banner and re-fetches on reconnect (D-24).
+  void _onNetwork(List<ConnectivityResult> results) {
+    final offline =
+        results.isEmpty || results.every((r) => r == ConnectivityResult.none);
+    if (!mounted || offline == _offline) return;
+    setState(() => _offline = offline);
+    if (!offline && SupabaseConfig.isConfigured) {
+      app.loadStaffFromSupabase();
+    }
+  }
+
+  @override
+  void dispose() {
+    _netSub?.cancel();
+    super.dispose();
+  }
 
   /// Late arrivals and early departures are shown in red (FR-09).
   static bool _isViolation(String status) =>
@@ -594,6 +629,24 @@ class _DeskDashboardState extends State<DeskDashboard> {
                   icon: Icons.download, onTap: widget.onExport)
             ],
             children: [
+              if (_offline)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: C.redBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.wifi_off, size: 18, color: C.red),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Connection lost. Showing the last data. It will refresh when you are back online.',
+                        style: ts(13, color: C.red),
+                      ),
+                    ),
+                  ]),
+                ),
               Row(children: [
                 Expanded(child: _BigStat('Present', '$presentCount')),
                 const SizedBox(width: 16),

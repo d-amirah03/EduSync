@@ -215,6 +215,7 @@ class _ScanScreenState extends State<ScanScreen> {
     ScanOutcome.late: 'Late',
     ScanOutcome.expired: 'QR expired',
     ScanOutcome.far: 'Too far',
+    ScanOutcome.alreadyRecorded: 'Already recorded',
     ScanOutcome.offline: 'No signal',
   };
 
@@ -246,6 +247,9 @@ class _ScanScreenState extends State<ScanScreen> {
       case ScanOutcome.far:
         _push(farResult());
         break;
+      case ScanOutcome.alreadyRecorded:
+        _push(alreadyRecordedResult());
+        break;
       case ScanOutcome.offline:
         _push(offlineResult(timeStr));
         break;
@@ -276,6 +280,9 @@ class _ScanScreenState extends State<ScanScreen> {
         break;
       case ScanOutcome.far:
         _push(farResult());
+        break;
+      case ScanOutcome.alreadyRecorded:
+        _push(alreadyRecordedResult());
         break;
       case ScanOutcome.offline:
         if (out) {

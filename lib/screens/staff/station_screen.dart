@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/theme.dart';
 import '../../services/supabase_config.dart';
 import '../../state/app_state.dart';
@@ -146,7 +147,22 @@ class _StationScreenState extends State<StationScreen> {
           border: Border.all(color: C.line),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: CustomPaint(size: Size(size, size), painter: QrPainter(seed)),
+        // Live build: the real server token is encoded so phones can scan
+        // it (FR-03, D-17). Demo build: placeholder pattern.
+        child: _liveToken != null
+            ? QrImageView(
+                data: _liveToken!,
+                size: size,
+                padding: EdgeInsets.zero,
+                backgroundColor: Colors.white,
+                semanticsLabel:
+                    'Attendance QR code. Scan with the EduSync app.',
+              )
+            : Semantics(
+                label: 'Demo QR pattern',
+                child: CustomPaint(
+                    size: Size(size, size), painter: QrPainter(seed)),
+              ),
       );
 
   @override

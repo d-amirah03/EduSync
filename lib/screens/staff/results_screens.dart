@@ -97,6 +97,18 @@ Widget expiredResult() => ResultScreen(
       onTap: _back,
     );
 
+/// Result when today's check-in or check-out already exists (BR-11, D-23).
+Widget alreadyRecordedResult() => ResultScreen(
+      icon: Icons.event_available,
+      fg: C.blue,
+      bg: C.blueBg,
+      title: 'Already recorded today',
+      body:
+          'You can check in once and check out once each day. Your first time is kept.',
+      button: 'Back to home',
+      onTap: _home,
+    );
+
 /// Result when the phone is outside the 50 m school radius (FR-04).
 Widget farResult() => ResultScreen(
       icon: Icons.place_outlined,

@@ -4,6 +4,9 @@
 // Runs in demo mode (no --dart-define), so no Supabase calls are made.
 // Test names start with the STD Test ID so each row in STD Table 2.1 and
 // TSPi LOGTEST can be traced to one test.
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:edusync/core/theme.dart';
 import 'package:edusync/main.dart';
 import 'package:edusync/screens/desktop/desktop_screens.dart';
@@ -177,6 +180,27 @@ void main() {
       expect(find.text('All done for today'), findsWidgets);
       expect(find.text('Scan to check in'), findsNothing);
     });
+
+    testWidgets(
+        'TC-QR-07 second check-out today shows "Already recorded today"',
+        (tester) async {
+      useViewport(tester, const Size(420, 900));
+      app.setCheckIn('6:42 AM');
+      app.setCheckOut('12:58 PM');
+      await pumpPage(tester, const ScanScreen(checkingOut: true));
+
+      await tester.ensureVisible(find.text('Already recorded'));
+      await tester.tap(find.text('Already recorded'));
+      await tester.pump();
+      await tester.ensureVisible(find.byIcon(Icons.qr_code_2));
+      await tester.tap(find.byIcon(Icons.qr_code_2));
+      await tester.pumpAndSettle();
+
+      // D-23: no longer shown as "expired"; first time is kept (BR-11).
+      expect(find.text('Already recorded today'), findsOneWidget);
+      expect(find.text('This QR code has expired'), findsNothing);
+      expect(app.checkOut, '12:58 PM');
+    });
   });
 
   group('FR-03 QR station refresh (UI-09)', () {
@@ -270,6 +294,27 @@ void main() {
       expect(find.text('7:05 AM'), findsOneWidget);
       // FR-09: the new row carries the red clock icon of a Late pill.
       expect(find.byIcon(Icons.schedule).evaluate().length, clocksBefore + 1);
+    });
+
+    testWidgets('TC-DASH-05 network drop shows a "Connection lost" banner',
+        (tester) async {
+      useViewport(tester, const Size(1400, 1000));
+      final net = StreamController<List<ConnectivityResult>>();
+      addTearDown(net.close);
+      await pumpPage(
+          tester, DeskDashboard(onExport: () {}, connectivity: net.stream));
+      expect(find.textContaining('Connection lost'), findsNothing);
+
+      net.add([ConnectivityResult.none]);
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Connection lost'), findsOneWidget);
+      expect(find.byIcon(Icons.wifi_off), findsOneWidget);
+
+      net.add([ConnectivityResult.wifi]);
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Connection lost'), findsNothing);
     });
   });
 

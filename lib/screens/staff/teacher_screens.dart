@@ -292,7 +292,7 @@ class _ScanScreenState extends State<ScanScreen> {
   Widget _check(IconData icon, String text) => Row(children: [
         Icon(icon, size: 18, color: C.green),
         const SizedBox(width: 8),
-        Text(text, style: ts(14, color: C.green)),
+        Flexible(child: Text(text, style: ts(14, color: C.green))),
       ]);
 
   @override

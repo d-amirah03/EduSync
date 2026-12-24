@@ -328,14 +328,18 @@ class _ScanScreenState extends State<ScanScreen> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            MobileScanner(
-                              onDetect: (capture) {
-                                if (capture.barcodes.isEmpty) return;
-                                final raw = capture.barcodes.first.rawValue;
-                                if (raw != null && raw.isNotEmpty) {
-                                  _handleLiveScan(raw);
-                                }
-                              },
+                            Semantics(
+                              label:
+                                  'Camera view. Point at the school QR display station.',
+                              child: MobileScanner(
+                                onDetect: (capture) {
+                                  if (capture.barcodes.isEmpty) return;
+                                  final raw = capture.barcodes.first.rawValue;
+                                  if (raw != null && raw.isNotEmpty) {
+                                    _handleLiveScan(raw);
+                                  }
+                                },
+                              ),
                             ),
                             if (_submitting)
                               const ColoredBox(
@@ -347,12 +351,16 @@ class _ScanScreenState extends State<ScanScreen> {
                         ),
                       ),
                     )
-                  : GestureDetector(
-                      onTap: scan,
-                      child: DashedBox(
-                          size: 150,
-                          child:
-                              Icon(Icons.qr_code_2, size: 60, color: C.hint)),
+                  : Semantics(
+                      button: true,
+                      label: 'Scan QR code',
+                      child: GestureDetector(
+                        onTap: scan,
+                        child: DashedBox(
+                            size: 150,
+                            child:
+                                Icon(Icons.qr_code_2, size: 60, color: C.hint)),
+                      ),
                     ),
             ),
           ),

@@ -7,7 +7,10 @@ class C {
   static Color get bg => _p(0xFFFFFFFF, 0xFF171F2B);
   static Color get ink => _p(0xFF1F1F1E, 0xFFF2F5FA);
   static Color get muted => _p(0xFF6B6A66, 0xFFBEC8D6);
-  static Color get hint => _p(0xFF9A9893, 0xFF9EACC0);
+  // WCAG 2.2 AA: hint 5.02:1 on white (was #9A9893, 2.88:1) - D-18
+  static Color get hint => _p(0xFF716F6A, 0xFF9EACC0);
+  // Text-field border 3.5:1 non-text contrast (was C.line, 1.37:1) - D-19
+  static Color get field => _p(0xFF8A8984, 0xFF758398);
   static Color get line => _p(0xFFDDDCD7, 0xFF758398);
   static Color get surface => _p(0xFFF4F4F2, 0xFF10151D);
   static Color get blue => _p(0xFF185FA5, 0xFF8DC5FF);
@@ -114,14 +117,14 @@ class BackHeader extends StatelessWidget {
   const BackHeader(this.title, {super.key});
   @override
   Widget build(BuildContext context) => Row(children: [
-        InkWell(
-          onTap: () => Navigator.of(context).pop(),
-          child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Icon(Icons.arrow_back, size: 20, color: C.ink)),
+        // 48 dp tap target with a spoken label (D-20).
+        IconButton(
+          tooltip: 'Back',
+          icon: Icon(Icons.arrow_back, size: 20, color: C.ink),
+          onPressed: () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 8),
-        Text(title, style: ts(16, w: FontWeight.w500)),
+        const SizedBox(width: 4),
+        Flexible(child: Text(title, style: ts(16, w: FontWeight.w500))),
       ]);
 }
 

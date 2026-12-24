@@ -62,6 +62,14 @@ class AdminDashboard extends StatelessWidget {
                 ),
               ],
             ),
+            NoteBox(
+              Icons.eco_outlined,
+              'Paperless impact (SDG 12.5): ${app.monthlyLogbookPagesSaved} '
+              'logbook page(s) replaced this month '
+              '(${app.monthlyRecordedScans} digital check-ins @ 25 entries/page).',
+              fg: C.green,
+              bg: C.greenBg,
+            ),
             if (staff.isEmpty)
               NoteBox(
                 Icons.info_outline,

@@ -33,6 +33,16 @@ bool prefixNameMatch(String fullName, String query) {
   return n.split(RegExp(r'\s+')).any((part) => part.startsWith(q));
 }
 
+/// Estimates paper attendance logbook pages replaced (FR-SUS-01, SDG 12.5).
+/// Based on a standard 25-entry-per-page school attendance logbook.
+int calculateLogbookPagesSaved(
+  int attendanceEntries, {
+  int entriesPerPage = 25,
+}) {
+  if (attendanceEntries <= 0 || entriesPerPage <= 0) return 0;
+  return (attendanceEntries + entriesPerPage - 1) ~/ entriesPerPage;
+}
+
 String _todayMytDateStr() {
   final myt = DateTime.now().toUtc().add(const Duration(hours: 8));
   final y = myt.year.toString().padLeft(4, '0');
@@ -199,6 +209,21 @@ class AppState extends ChangeNotifier {
 
   int get invitedTeacherCount =>
       teachers.where((s) => s.accountStatus == 'Invited').length;
+
+  /// Total recorded digital attendance entries for the active month
+  /// (uses live PostgreSQL monthly count from [latestAiSummary] when loaded,
+  /// falling back to today's recorded check-ins in local/offline mode).
+  int get monthlyRecordedScans {
+    final fromSummary = latestAiSummary?.plainTotals['total_records'];
+    if (fromSummary is num && fromSummary.toInt() > 0) {
+      return fromSummary.toInt();
+    }
+    return staff.where((s) => s.checkIn != '-').length;
+  }
+
+  /// Estimated physical logbook pages replaced this month (FR-SUS-01, SDG 12.5).
+  int get monthlyLogbookPagesSaved =>
+      calculateLogbookPagesSaved(monthlyRecordedScans);
 
   /// Call once after SupabaseConfig.initialize() to start offline sync & realtime.
   Future<void> initializeLiveServices() async {

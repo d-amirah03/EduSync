@@ -181,22 +181,27 @@ class _IconPill extends StatelessWidget {
   final Color fg, bg;
   const _IconPill(this.text, this.icon, {required this.fg, required this.bg});
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration:
-            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ts(12, w: FontWeight.w500, color: fg),
+  // Screen readers read the pill as one label, e.g. "Status: Late" (D-21).
+  Widget build(BuildContext context) => Semantics(
+        label: 'Status: $text',
+        excludeSemantics: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration:
+              BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 13, color: fg),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ts(12, w: FontWeight.w500, color: fg),
+              ),
             ),
-          ),
-        ]),
+          ]),
+        ),
       );
 }
 
@@ -207,7 +212,7 @@ InputDecoration searchDec([String hint = 'Search teachers']) => InputDecoration(
       contentPadding: const EdgeInsets.symmetric(vertical: 12),
       enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: C.line)),
+          borderSide: BorderSide(color: C.field)),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: C.blue)),
@@ -246,7 +251,7 @@ class _DesktopLoginState extends State<DesktopLogin> {
             const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: C.line)),
+            borderSide: BorderSide(color: C.field)),
         focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide(color: C.blue)),
@@ -1074,8 +1079,9 @@ class _DeskAiState extends State<DeskAi> {
                           if (loading)
                             const Padding(
                                 padding: EdgeInsets.all(32),
-                                child:
-                                    Center(child: CircularProgressIndicator()))
+                                child: Center(
+                                    child: CircularProgressIndicator(
+                                        semanticsLabel: 'Generating summary')))
                           else
                             ...gap([for (final i in insights) _bullet(i)], 14),
                           const SizedBox(height: 18),
@@ -1313,11 +1319,16 @@ class _DeskTeachersState extends State<DeskTeachers> {
                         onTap: () => m.accountStatus == 'Invited'
                             ? toast(context, 'Reminder sent to ${m.name}')
                             : _addOrEdit(m),
-                        child: Text(
-                            m.accountStatus == 'Invited'
-                                ? 'Send reminder'
-                                : 'Edit',
-                            style: ts(13, w: FontWeight.w500, color: C.blue)),
+                        // At least 24 px tall target (WCAG 2.5.8, D-21).
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 6, horizontal: 4),
+                          child: Text(
+                              m.accountStatus == 'Invited'
+                                  ? 'Send reminder'
+                                  : 'Edit',
+                              style: ts(13, w: FontWeight.w500, color: C.blue)),
+                        ),
                       ),
                     ]),
                 ],

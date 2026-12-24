@@ -45,6 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          constraints: const BoxConstraints(minHeight: 48), // D-26
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: sel ? C.blueBg : C.bg,
@@ -67,6 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
         onTap: () => setState(() => usePersonalEmail = personal),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
+          constraints: const BoxConstraints(minHeight: 48), // D-26
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: sel ? C.blueBg : C.bg,
@@ -91,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: C.line)),
+            borderSide: BorderSide(color: C.field)),
         focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide(color: C.blue)),
@@ -176,8 +178,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const LanguageScreen())),
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: 48), // D-26
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+
                     decoration: BoxDecoration(
                         color: C.surface,
                         borderRadius: BorderRadius.circular(20)),
@@ -273,6 +277,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             'Password',
                             prefix: Icons.lock_outline,
                             suffix: IconButton(
+                              tooltip: hidePassword
+                                  ? 'Show password'
+                                  : 'Hide password', // D-28
                               icon: Icon(
                                   hidePassword
                                       ? Icons.visibility_outlined

@@ -654,6 +654,8 @@ class AppState extends ChangeNotifier {
         }
         return lateFlag ? ScanOutcome.late : ScanOutcome.ok;
       }
+      // No connection / server unreachable -> save offline, not "expired" (D-29).
+      if (result.outcome == 'error') throw Exception(result.errorMessage);
       return ScanOutcome.expired;
     } catch (_) {
       // Network timeout fallback -> save to encrypted offline queue

@@ -662,6 +662,14 @@ class _DeskDashboardState extends State<DeskDashboard> {
                 const SizedBox(width: 16),
                 Expanded(child: _BigStat('Absent', '$absentCount')),
               ]),
+              NoteBox(
+                Icons.eco_outlined,
+                'Paperless impact (SDG 12.5): ${app.monthlyLogbookPagesSaved} '
+                'logbook page(s) replaced this month '
+                '(${app.monthlyRecordedScans} digital check-ins @ 25 entries/page).',
+                fg: C.green,
+                bg: C.greenBg,
+              ),
               Row(children: [
                 SizedBox(
                     width: 320,

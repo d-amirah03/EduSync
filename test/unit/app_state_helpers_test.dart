@@ -1,4 +1,4 @@
-// Unit tests for the pure helpers in app_state.dart (FR-07, FR-11).
+// Unit tests for the pure helpers in app_state.dart (FR-07, FR-11, FR-SUS-01).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:edusync/state/app_state.dart';
 
@@ -41,6 +41,21 @@ void main() {
     test('wraps values outside one day', () {
       expect(formatMinutes(24 * 60), '12:00 AM');
       expect(formatMinutes(-10), '11:50 PM');
+    });
+  });
+
+  group('calculateLogbookPagesSaved (FR-SUS-01, SDG 12.5)', () {
+    test('returns 0 for zero or negative entries (boundary/invalid)', () {
+      expect(calculateLogbookPagesSaved(0), 0);
+      expect(calculateLogbookPagesSaved(-5), 0);
+      expect(calculateLogbookPagesSaved(10, entriesPerPage: 0), 0);
+    });
+
+    test('rounds up partial pages accurately at 25 entries per page', () {
+      expect(calculateLogbookPagesSaved(1), 1);
+      expect(calculateLogbookPagesSaved(25), 1);
+      expect(calculateLogbookPagesSaved(26), 2);
+      expect(calculateLogbookPagesSaved(500), 20);
     });
   });
 }

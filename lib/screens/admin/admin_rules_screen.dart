@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 
@@ -85,109 +86,114 @@ class _AdminRulesScreenState extends State<AdminRulesScreen> {
       );
 
   @override
-  Widget build(BuildContext context) => Screen(
-        child: PageBody(
-          footer: [
-            AppButton('Save changes', onTap: () {
-              app.updateRules(
-                forAkp: forAkp,
-                lateMin: lateMin,
-                graceMin: graceMin,
-                earlyMin: earlyMin,
-                qrSeconds: qrSec,
-              );
-              Navigator.of(context).pop();
-              toast(context, 'Attendance rules saved');
-            }),
-          ],
-          children: [
-            const BackHeader('Attendance rules'),
-            Row(children: [
-              Text('Rules for  ', style: ts(13, color: C.muted)),
-              _roleTab('Teachers', false),
-              const SizedBox(width: 8),
-              _roleTab('Support staff (AKP)', true),
-            ]),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                border: Border.all(color: C.line),
-                borderRadius: BorderRadius.circular(12),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) => Screen(
+          child: PageBody(
+            footer: [
+              AppButton(tr('Save changes'), onTap: () {
+                app.updateRules(
+                  forAkp: forAkp,
+                  lateMin: lateMin,
+                  graceMin: graceMin,
+                  earlyMin: earlyMin,
+                  qrSeconds: qrSec,
+                );
+                Navigator.of(context).pop();
+                toast(context, tr('Attendance rules saved'));
+              }),
+            ],
+            children: [
+              BackHeader(tr('Attendance rules')),
+              Row(children: [
+                Text('${tr('Rules for')}  ', style: ts(13, color: C.muted)),
+                _roleTab(tr('Teachers'), false),
+                const SizedBox(width: 8),
+                _roleTab(tr('Support staff (AKP)'), true),
+              ]),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  border: Border.all(color: C.line),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Late arrival'), style: ts(13, w: FontWeight.w600)),
+                    _stepperRow(
+                      tr('Late after'),
+                      formatMinutes(lateMin),
+                      () => setState(() => lateMin -= 5),
+                      () => setState(() => lateMin += 5),
+                    ),
+                    _stepperRow(
+                      tr('Grace period'),
+                      '$graceMin ${tr('min')}',
+                      () => setState(() {
+                        if (graceMin > 0) graceMin -= 5;
+                      }),
+                      () => setState(() => graceMin += 5),
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Late arrival', style: ts(13, w: FontWeight.w600)),
-                  _stepperRow(
-                    'Late after',
-                    formatMinutes(lateMin),
-                    () => setState(() => lateMin -= 5),
-                    () => setState(() => lateMin += 5),
-                  ),
-                  _stepperRow(
-                    'Grace period',
-                    '$graceMin min',
-                    () => setState(() {
-                      if (graceMin > 0) graceMin -= 5;
-                    }),
-                    () => setState(() => graceMin += 5),
-                  ),
-                ],
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  border: Border.all(color: C.line),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Early departure'),
+                        style: ts(13, w: FontWeight.w600)),
+                    _stepperRow(
+                      tr('Left early before'),
+                      formatMinutes(earlyMin),
+                      () => setState(() => earlyMin -= 5),
+                      () => setState(() => earlyMin += 5),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                border: Border.all(color: C.line),
-                borderRadius: BorderRadius.circular(12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  border: Border.all(color: C.line),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('QR code'), style: ts(13, w: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(tr('New code every'),
+                            style: ts(13, color: C.muted)),
+                        Wrap(spacing: 6, children: [
+                          for (final sec in const [3, 4, 5])
+                            ChoiceChip(
+                              label: Text('$sec s', style: ts(12)),
+                              selected: qrSec == sec,
+                              selectedColor: C.blueBg,
+                              onSelected: (_) => setState(() => qrSec = sec),
+                            ),
+                        ]),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Early departure', style: ts(13, w: FontWeight.w600)),
-                  _stepperRow(
-                    'Left early before',
-                    formatMinutes(earlyMin),
-                    () => setState(() => earlyMin -= 5),
-                    () => setState(() => earlyMin += 5),
-                  ),
-                ],
+              Text(
+                tr('Changes start from the next school day. Past records keep the old rules.'),
+                style: ts(12, color: C.hint),
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                border: Border.all(color: C.line),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('QR code', style: ts(13, w: FontWeight.w600)),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('New code every', style: ts(13, color: C.muted)),
-                      Wrap(spacing: 6, children: [
-                        for (final sec in const [3, 4, 5])
-                          ChoiceChip(
-                            label: Text('$sec s', style: ts(12)),
-                            selected: qrSec == sec,
-                            selectedColor: C.blueBg,
-                            onSelected: (_) => setState(() => qrSec = sec),
-                          ),
-                      ]),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              'Changes start from the next school day. Past records keep the old rules.',
-              style: ts(12, color: C.hint),
-            ),
-          ],
+            ],
+          ),
         ),
       );
 }

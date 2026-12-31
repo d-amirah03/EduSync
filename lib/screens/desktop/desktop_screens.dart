@@ -804,7 +804,7 @@ class _DeskDashboardState extends State<DeskDashboard> {
                     DeskRow([
                       cellText(s.name),
                       cellText(s.role == UserRole.akp
-                          ? 'AKP (${s.akpCategory ?? '-'})'
+                          ? 'AKP (${tr(s.akpCategory ?? '-')})'
                           : tr('Teacher')),
                       cellText(s.checkIn,
                           c: _isViolation(s.attendanceStatus) ? C.red : C.ink),
@@ -815,9 +815,15 @@ class _DeskDashboardState extends State<DeskDashboard> {
                 ],
               ),
               Text(
-                  "Red marks a late arrival or early departure using each role's rules: "
-                  'teachers ${app.teacherLateStr} / ${app.teacherEarlyStr}, '
-                  'AKP staff ${app.akpLateStr} / ${app.akpEarlyStr}.',
+                  trArgs(
+                    "Red marks a late arrival or early departure using each role's rules: teachers {tLate} / {tEarly}, AKP staff {aLate} / {aEarly}.",
+                    {
+                      'tLate': app.teacherLateStr,
+                      'tEarly': app.teacherEarlyStr,
+                      'aLate': app.akpLateStr,
+                      'aEarly': app.akpEarlyStr,
+                    },
+                  ),
                   style: ts(12, color: C.hint)),
             ],
           );
@@ -1164,8 +1170,8 @@ class _DeskAiState extends State<DeskAi> {
               ? 17
               : (summary.plainTotals['late'] as num? ?? 0).toInt();
           final subtitle = summary != null
-              ? '${summary.month} · ${app.staff.length} staff · Provider: ${summary.provider}${summary.cached ? ' (cached)' : ''}'
-              : '$_currentMonth · ${app.staff.length} staff (sample)';
+              ? '${summary.month} · ${app.staff.length} ${tr('staff')} · ${tr('Provider')}: ${summary.provider}${summary.cached ? ' (${tr('cached')})' : ''}'
+              : '$_currentMonth · ${app.staff.length} ${tr('staff')} (${tr('sample')})';
 
           return DeskPage(
             title: tr('AI attendance summary'),
@@ -1232,7 +1238,7 @@ class _DeskAiState extends State<DeskAi> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   for (final e in counts.entries)
-                                    _bar(e.key, e.value, maxLate),
+                                    _bar(tr(e.key), e.value, maxLate),
                                 ]),
                           ),
                           const SizedBox(height: 14),
@@ -1266,7 +1272,6 @@ class _DeskTeachersState extends State<DeskTeachers> {
   String q = '';
 
   bool get _akp => widget.role == UserRole.akp;
-  String get _noun => _akp ? 'support staff' : 'teacher';
   List<StaffMember> get _members => _akp ? app.akpStaff : app.teachers;
 
   /// Shows a result popup after add or edit: red when the entry is
@@ -1310,27 +1315,30 @@ class _DeskTeachersState extends State<DeskTeachers> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(m == null ? 'Add $_noun' : 'Edit $_noun',
+        title: Text(
+            tr(m == null
+                ? (_akp ? 'Add support staff' : 'Add teacher')
+                : (_akp ? 'Edit support staff' : 'Edit teacher')),
             style: ts(18, w: FontWeight.w600)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
               controller: nameCtrl,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Full name')),
+              decoration: InputDecoration(labelText: tr('Full name'))),
           const SizedBox(height: 12),
           TextField(
               controller: emailCtrl,
               decoration: InputDecoration(
-                  labelText: _akp ? 'Personal email' : 'MOE Delima email')),
+                  labelText: tr(_akp ? 'Personal email' : 'MOE Delima email'))),
           if (_akp && m == null) ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: category,
-              decoration: const InputDecoration(labelText: 'Category'),
-              items: const [
-                DropdownMenuItem(value: 'IT', child: Text('IT')),
-                DropdownMenuItem(value: 'Office', child: Text('Office')),
-                DropdownMenuItem(value: 'Other', child: Text('Other')),
+              decoration: InputDecoration(labelText: tr('Category')),
+              items: [
+                DropdownMenuItem(value: 'IT', child: Text(tr('IT'))),
+                DropdownMenuItem(value: 'Office', child: Text(tr('Office'))),
+                DropdownMenuItem(value: 'Other', child: Text(tr('Other'))),
               ],
               onChanged: (v) => category = v ?? category,
             ),
@@ -1339,10 +1347,10 @@ class _DeskTeachersState extends State<DeskTeachers> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(m == null ? 'Send invite' : 'Save')),
+              child: Text(tr(m == null ? 'Send invite' : 'Save'))),
         ],
       ),
     );
@@ -1404,8 +1412,14 @@ class _DeskTeachersState extends State<DeskTeachers> {
             ],
             children: [
               if (invited > 0)
-                NoteBox(Icons.error_outline,
-                    '$invited $_noun accounts have not finished setup. Send a reminder.',
+                NoteBox(
+                    Icons.error_outline,
+                    trArgs(
+                      _akp
+                          ? '{count} support staff accounts have not finished setup. Send a reminder.'
+                          : '{count} teacher accounts have not finished setup. Send a reminder.',
+                      {'count': '$invited'},
+                    ),
                     fg: C.amber,
                     bg: C.amberBg,
                     onTap: () => toast(context, 'Reminder sent to $invited')),
@@ -1436,7 +1450,7 @@ class _DeskTeachersState extends State<DeskTeachers> {
                     DeskRow([
                       cellText(m.name),
                       cellText(m.email),
-                      if (_akp) cellText(m.akpCategory ?? '-'),
+                      if (_akp) cellText(tr(m.akpCategory ?? '-')),
                       statusPill(m.accountStatus),
                       cellText(m.checkIn),
                       InkWell(

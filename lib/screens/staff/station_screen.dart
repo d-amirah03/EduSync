@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../services/supabase_config.dart';
 import '../../state/app_state.dart';
@@ -39,7 +40,7 @@ String fmtTime(DateTime d) {
 
 /// Formats [d] as a full date, e.g. "Tuesday, 1 December 2026".
 String fmtDate(DateTime d) =>
-    '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';
+    '${tr(_days[d.weekday - 1])}, ${d.day} ${tr(_months[d.month - 1])} ${d.year}';
 
 /// Full-screen QR Display Station (UI-09, FR-03).
 ///

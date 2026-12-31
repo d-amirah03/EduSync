@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 
@@ -23,9 +24,9 @@ class AdminDashboard extends StatelessWidget {
 
         final body = PageBody(
           children: [
-            if (showBack) const BackHeader("Today's attendance"),
+            if (showBack) BackHeader(tr("Today's attendance")),
             Heading(
-              "Today's attendance",
+              tr("Today's attendance"),
               sub:
                   'Teacher cutoff ${app.teacherLateStr} · AKP cutoff ${app.akpLateStr}',
               badge: Pill(
@@ -36,11 +37,11 @@ class AdminDashboard extends StatelessWidget {
             ),
             Row(
               children: [
-                Expanded(child: StatCard('Present', '$presentCount')),
+                Expanded(child: StatCard(tr('Present'), '$presentCount')),
                 const SizedBox(width: 10),
                 Expanded(
                   child: StatCard(
-                    'Late',
+                    tr('Late'),
                     '$lateCount',
                     danger: lateCount > 0,
                   ),
@@ -51,14 +52,14 @@ class AdminDashboard extends StatelessWidget {
               children: [
                 Expanded(
                   child: StatCard(
-                    'Early',
+                    tr('Early'),
                     '$earlyCount',
                     danger: earlyCount > 0,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: StatCard('Approved Leave/Out', '$overrideCount'),
+                  child: StatCard(tr('Approved Leave/Out'), '$overrideCount'),
                 ),
               ],
             ),

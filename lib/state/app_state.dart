@@ -601,23 +601,45 @@ class AppState extends ChangeNotifier {
   // 3. LIVE QR CAMERA + 50m GPS + OFFLINE QUEUE FALLBACK
   // ---------------------------------------------------------------------------
 
-  Future<Position?> _getCurrentGpsPosition() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) return null;
+  Future<Position?> _getCurrentGpsPosition({bool fastOffline = false}) async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) return null;
 
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) return null;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) return null;
+      }
+      if (permission == LocationPermission.deniedForever) return null;
+
+      if (fastOffline) {
+        // In Airplane Mode, A-GPS is unavailable so high-accuracy GPS stalls
+        // for the full 6s timeout. Use the cached last known position
+        // immediately, or fall back to a brief 1.5s low-accuracy fix.
+        final lastKnown = await Geolocator.getLastKnownPosition();
+        if (lastKnown != null) return lastKnown;
+        return await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low,
+            timeLimit: Duration(milliseconds: 1500),
+          ),
+        );
+      }
+
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 6),
+        ),
+      );
+    } catch (_) {
+      try {
+        return await Geolocator.getLastKnownPosition();
+      } catch (_) {
+        return null;
+      }
     }
-    if (permission == LocationPermission.deniedForever) return null;
-
-    return await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 6),
-      ),
-    );
   }
 
   /// Processes a scanned QR token from `mobile_scanner` with live GPS.
@@ -628,14 +650,16 @@ class AppState extends ChangeNotifier {
     final scannedAt = DateTime.now();
     final timeStr = formatMinutes(scannedAt.hour * 60 + scannedAt.minute);
 
-    // 1. Obtain GPS coordinates
-    final pos = await _getCurrentGpsPosition();
+    // 1. Check connectivity first so Airplane Mode / offline scans avoid
+    //    waiting on a 6-second high-accuracy A-GPS timeout (NFR-06).
+    final connectivity = await Connectivity().checkConnectivity();
+    final isOffline = connectivity.isEmpty ||
+        connectivity.every((r) => r == ConnectivityResult.none);
+
+    // 2. Obtain GPS coordinates (fast cached fix when offline)
+    final pos = await _getCurrentGpsPosition(fastOffline: isOffline);
     final lat = pos?.latitude ?? 0.0;
     final lng = pos?.longitude ?? 0.0;
-
-    // 2. Check connectivity; queue encrypted payload if offline (NFR-06)
-    final connectivity = await Connectivity().checkConnectivity();
-    final isOffline = connectivity.contains(ConnectivityResult.none);
 
     if (isOffline) {
       await _offlineQueue.enqueueScan(
@@ -654,14 +678,16 @@ class AppState extends ChangeNotifier {
       return ScanOutcome.offline;
     }
 
-    // 3. Submit directly to `verify-attendance` Edge Function
+    // 3. Submit directly to `verify-attendance` Edge Function (with timeout)
     try {
-      final result = await _attendanceService.verifyAttendance(
-        token: qrToken,
-        action: action,
-        latitude: lat,
-        longitude: lng,
-      );
+      final result = await _attendanceService
+          .verifyAttendance(
+            token: qrToken,
+            action: action,
+            latitude: lat,
+            longitude: lng,
+          )
+          .timeout(const Duration(seconds: 6));
 
       if (result.outcome == 'expired') return ScanOutcome.expired;
       if (result.outcome == 'far') return ScanOutcome.far;

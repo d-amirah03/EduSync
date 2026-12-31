@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../services/supabase_config.dart';
 import '../../state/app_state.dart';
@@ -38,23 +39,26 @@ class TeacherShell extends StatefulWidget {
 class _TeacherShellState extends State<TeacherShell> {
   int i = 0;
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: IndexedStack(index: i, children: const [
-            TeacherHome(),
-            TeacherHistory(),
-            AccountScreen(showBack: false),
-          ]),
-        ),
-        bottomNavigationBar: BottomNav(
-          index: i,
-          onTap: (v) => setState(() => i = v),
-          items: const [
-            NavItem(Icons.home_outlined, 'Home'),
-            NavItem(Icons.history, 'History'),
-            NavItem(Icons.person_outline, 'Profile'),
-          ],
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) => Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: IndexedStack(index: i, children: const [
+              TeacherHome(),
+              TeacherHistory(),
+              AccountScreen(showBack: false),
+            ]),
+          ),
+          bottomNavigationBar: BottomNav(
+            index: i,
+            onTap: (v) => setState(() => i = v),
+            items: [
+              NavItem(Icons.home_outlined, tr('Home')),
+              NavItem(Icons.history, tr('History')),
+              NavItem(Icons.person_outline, tr('Profile')),
+            ],
+          ),
         ),
       );
 }
@@ -70,26 +74,28 @@ class TeacherHome extends StatelessWidget {
               app.currentUserName ?? (akp ? 'En. Hafiz' : 'Cikgu Zanibah');
           final inDone = app.checkIn != null;
           final outDone = app.checkOut != null;
-          final label = !inDone
+          final label = tr(!inDone
               ? 'Scan to check in'
-              : (!outDone ? 'Scan to check out' : 'All done for today');
-          final reminderText = akp
-              ? "Reminder at ${app.akpEarlyStr} if you haven't scanned"
-              : "Reminder at ${app.teacherEarlyStr} if you haven't scanned";
+              : (!outDone ? 'Scan to check out' : 'All done for today'));
+          final reminderText = trArgs(
+            "Reminder at {time} if you haven't scanned",
+            {'time': akp ? app.akpEarlyStr : app.teacherEarlyStr},
+          );
 
           return PageBody(children: [
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(shortDate(DateTime.now()), style: ts(12, color: C.muted)),
               const SizedBox(height: 2),
-              Text('Good morning, $displayName',
+              Text(trArgs('Good morning, {name}', {'name': displayName}),
                   style: ts(20, w: FontWeight.w600)),
               if (akp) ...[
                 const SizedBox(height: 6),
-                Pill('Support staff (AKP): IT support',
+                Pill(tr('Support staff (AKP): IT support'),
                     fg: C.blue, bg: C.blueBg),
               ],
             ]),
-            Text('Today', style: ts(13, w: FontWeight.w600, color: C.muted)),
+            Text(tr('Today'),
+                style: ts(13, w: FontWeight.w600, color: C.muted)),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
@@ -100,17 +106,17 @@ class TeacherHome extends StatelessWidget {
                     Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(akp ? 'Work hours' : 'Check in',
+                          Text(tr(akp ? 'Work hours' : 'Check in'),
                               style: ts(13,
                                   w: akp ? FontWeight.w600 : FontWeight.w400,
                                   color: akp ? C.ink : C.muted)),
                           if (inDone)
                             app.pendingSync && !outDone
-                                ? Pill('Pending sync',
+                                ? Pill(tr('Pending sync'),
                                     fg: C.amber, bg: C.amberBg)
                                 : app.isLate
-                                    ? Pill('Late', fg: C.red, bg: C.redBg)
-                                    : Pill('On time',
+                                    ? Pill(tr('Late'), fg: C.red, bg: C.redBg)
+                                    : Pill(tr('On time'),
                                         fg: C.green, bg: C.greenBg),
                         ]),
                     const SizedBox(height: 6),
@@ -120,8 +126,9 @@ class TeacherHome extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (akp)
-                              Text('Check in', style: ts(12, color: C.muted)),
-                            Text(app.checkIn ?? 'Not yet',
+                              Text(tr('Check in'),
+                                  style: ts(12, color: C.muted)),
+                            Text(app.checkIn ?? tr('Not yet'),
                                 style: ts(akp ? 22 : 28,
                                     w: FontWeight.w600,
                                     color: inDone ? C.ink : C.hint)),
@@ -132,8 +139,9 @@ class TeacherHome extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Check out', style: ts(12, color: C.muted)),
-                            Text(app.checkOut ?? 'Not yet',
+                            Text(tr('Check out'),
+                                style: ts(12, color: C.muted)),
+                            Text(app.checkOut ?? tr('Not yet'),
                                 style: ts(14,
                                     w: FontWeight.w500,
                                     color: outDone ? C.ink : C.hint)),
@@ -143,7 +151,11 @@ class TeacherHome extends StatelessWidget {
                     ]),
                     if (akp) ...[
                       const SizedBox(height: 8),
-                      Text('Work hours ${app.akpLateStr} to ${app.akpEarlyStr}',
+                      Text(
+                          trArgs('Work hours {start} to {end}', {
+                            'start': app.akpLateStr,
+                            'end': app.akpEarlyStr,
+                          }),
                           style: ts(12, color: C.muted)),
                     ],
                   ]),
@@ -226,9 +238,13 @@ class _ScanScreenState extends State<ScanScreen> {
     if (done || _submitting) return;
     setState(() => _submitting = true);
     final action = widget.checkingOut ? 'check_out' : 'check_in';
-    final result = await app.submitQrScan(qrToken: rawToken, action: action);
+    late final ScanOutcome result;
+    try {
+      result = await app.submitQrScan(qrToken: rawToken, action: action);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
     if (!mounted) return;
-    setState(() => _submitting = false);
 
     final now = DateTime.now();
     final timeStr = formatMinutes(now.hour * 60 + now.minute);
@@ -309,11 +325,11 @@ class _ScanScreenState extends State<ScanScreen> {
       child: PageBody(
         footer: [
           if (done)
-            AppButton('Done',
+            AppButton(tr('Done'),
                 onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)),
         ],
         children: [
-          const BackHeader('Scan QR code'),
+          BackHeader(tr('Scan QR code')),
           Container(
             padding: EdgeInsets.symmetric(vertical: liveCamera ? 24 : 40),
             decoration: BoxDecoration(
@@ -366,9 +382,9 @@ class _ScanScreenState extends State<ScanScreen> {
           ),
           if (!done) ...[
             Text(
-                liveCamera
+                tr(liveCamera
                     ? 'Point your camera at the school QR display station.'
-                    : 'Tap the scan frame to scan the station QR code.',
+                    : 'Tap the scan frame to scan the station QR code.'),
                 style: ts(13, color: C.muted)),
             if (!liveCamera) ...[
               Text('Demo: choose what happens when you scan',
@@ -387,14 +403,17 @@ class _ScanScreenState extends State<ScanScreen> {
             Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: gap([
-                  _check(Icons.check, 'QR code is valid'),
+                  _check(Icons.check, tr('QR code is valid')),
+                  _check(Icons.place_outlined,
+                      tr('Location verified (within 50 m)')),
                   _check(
-                      Icons.place_outlined, 'Location verified (within 50 m)'),
-                  _check(Icons.schedule, 'Checked out at ${app.checkOut}'),
+                      Icons.schedule,
+                      trArgs('Checked out at {time}',
+                          {'time': app.checkOut ?? ''})),
                 ], 10)),
           ],
           NoteBox(Icons.error_outline,
-              "No signal? Your scan is saved on this phone and syncs when you're back online.",
+              tr("No signal? Your scan is saved on this phone and syncs when you're back online."),
               fg: C.amber, bg: C.amberBg),
         ],
       ),
@@ -420,21 +439,20 @@ class TeacherHistory extends StatelessWidget {
           }
           return PageBody(
             footer: [
-              AppButton('View monthly record',
+              AppButton(tr('View monthly record'),
                   outlined: true,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const MyRecordScreen()))),
             ],
             children: [
-              Text('My attendance', style: ts(20, w: FontWeight.w600)),
+              Text(tr('My attendance'), style: ts(20, w: FontWeight.w600)),
               Row(children: [
                 Expanded(
                     child: StatCard(
-                        'Late this month', '${3 + (app.isLate ? 1 : 0)}',
+                        tr('Late this month'), '${3 + (app.isLate ? 1 : 0)}',
                         danger: true)),
                 const SizedBox(width: 10),
-                const Expanded(
-                    child: StatCard('Left early', '1', danger: true)),
+                Expanded(child: StatCard(tr('Left early'), '1', danger: true)),
               ]),
               Column(children: [
                 if (today != null)
@@ -445,7 +463,7 @@ class TeacherHistory extends StatelessWidget {
                 LineRow('Wed 7 Oct', '6:48 AM - 12:30 PM', rightColor: C.red),
                 const LineRow('Tue 6 Oct', '6:38 AM - 1:05 PM'),
               ]),
-              Text('Red means late or left early',
+              Text(tr('Red means late or left early'),
                   style: ts(12, color: C.redNote)),
             ],
           );
@@ -501,42 +519,43 @@ class MyRecordScreen extends StatelessWidget {
     return Screen(
       child: PageBody(
         footer: [
-          AppButton('Export PDF',
+          AppButton(tr('Export PDF'),
               icon: Icons.download,
               onTap: () => _openPreview(context, who, code)),
-          AppButton('Print',
+          AppButton(tr('Print'),
               icon: Icons.print_outlined,
               outlined: true,
               onTap: () => _openPreview(context, who, code)),
         ],
         children: [
-          const BackHeader('History'),
-          Heading('My record', sub: '$who - 1 Oct to 31 Oct 2026'),
+          BackHeader(tr('History')),
+          Heading(tr('My record'), sub: '$who - 1 Oct to 31 Oct 2026'),
           Row(children: [
-            const Expanded(child: StatCard('Days present', '22')),
+            Expanded(child: StatCard(tr('Days present'), '22')),
             const SizedBox(width: 8),
             Expanded(
-                child: StatCard(
-                    'Late', '${_flagged.where((d) => d.$4 == 'Late').length}',
+                child: StatCard(tr('Late'),
+                    '${_flagged.where((d) => d.$4 == 'Late').length}',
                     danger: true)),
             const SizedBox(width: 8),
             Expanded(
-                child: StatCard('Left early',
+                child: StatCard(tr('Left early'),
                     '${_flagged.where((d) => d.$4 == 'Left early').length}',
                     danger: true)),
           ]),
-          Text('Flagged days',
+          Text(tr('Flagged days'),
               style: ts(13, w: FontWeight.w500, color: C.muted)),
           Column(children: [
             for (final d in _flagged)
               LineRow(
                   d.$1,
                   d.$4 == 'Left early'
-                      ? '${d.$3} - Left early'
-                      : '${d.$2} - Late',
+                      ? '${d.$3} - ${tr('Left early')}'
+                      : '${d.$2} - ${tr('Late')}',
                   rightColor: C.red),
           ]),
-          Text('Export this record as a PDF to show an auditor or print it.',
+          Text(
+              tr('Export this record as a PDF to show an auditor or print it.'),
               style: ts(12, color: C.hint)),
         ],
       ),

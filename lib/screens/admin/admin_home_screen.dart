@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../auth/account_screens.dart';
@@ -84,28 +85,28 @@ class AdminHomeScreen extends StatelessWidget {
                     Text('${shortDate(DateTime.now())} · live',
                         style: ts(12, color: C.muted)),
                     const SizedBox(height: 2),
-                    Text('School administrator',
+                    Text(tr('School administrator'),
                         style: ts(22, w: FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(app.schoolName, style: ts(12, color: C.muted)),
                   ],
                 ),
                 Row(children: [
-                  Expanded(child: StatCard('Present', '$presentCount')),
+                  Expanded(child: StatCard(tr('Present'), '$presentCount')),
                   const SizedBox(width: 8),
                   Expanded(
-                      child: StatCard('Late', '$lateCount',
+                      child: StatCard(tr('Late'), '$lateCount',
                           danger: lateCount > 0)),
                   const SizedBox(width: 8),
-                  Expanded(child: StatCard('Absent', '$absentCount')),
+                  Expanded(child: StatCard(tr('Absent'), '$absentCount')),
                 ]),
                 Column(
                   children: gap([
                     _menuTile(
                       context,
                       icon: Icons.grid_view,
-                      title: 'Attendance dashboard',
-                      subtitle: 'Live today: present, late, absent',
+                      title: tr('Attendance dashboard'),
+                      subtitle: tr('Live today: present, late, absent'),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const AdminDashboard(showBack: true),
@@ -115,8 +116,8 @@ class AdminHomeScreen extends StatelessWidget {
                     _menuTile(
                       context,
                       icon: Icons.description_outlined,
-                      title: 'Reports and print',
-                      subtitle: 'Export, print and view PDF',
+                      title: tr('Reports and print'),
+                      subtitle: tr('Export, print and view PDF'),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const AdminReports(showBack: true),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import 'teacher_screens.dart';
 import 'station_screen.dart';
@@ -71,17 +72,18 @@ Widget checkedInResult({required bool late}) => ResultScreen(
       icon: late ? Icons.schedule : Icons.check,
       fg: late ? C.red : C.green,
       bg: late ? C.redBg : C.greenBg,
-      title: late ? 'Checked in late' : 'Checked in',
+      title: tr(late ? 'Checked in late' : 'Checked in'),
       time: app.checkIn,
       badge: late
-          ? 'Late: after ${app.isAkp ? app.akpLateStr : app.teacherLateStr}'
-          : 'On time',
+          ? trArgs('Late: after {time}',
+              {'time': app.isAkp ? app.akpLateStr : app.teacherLateStr})
+          : tr('On time'),
       badgeFg: late ? C.red : C.green,
       badgeBg: late ? C.redBg : C.greenBg,
-      body: late
+      body: tr(late
           ? 'Your administrator will see this entry in red. Late arrivals are detected automatically.'
-          : 'Location verified. Your check-in is saved and visible to your administrator.',
-      button: 'Done',
+          : 'Location verified. Your check-in is saved and visible to your administrator.'),
+      button: tr('Done'),
       onTap: _home,
     );
 
@@ -90,10 +92,10 @@ Widget expiredResult() => ResultScreen(
       icon: Icons.refresh,
       fg: C.amber,
       bg: C.amberBg,
-      title: 'This QR code has expired',
-      body:
-          'The code at the station refreshes regularly so it cannot be shared. Scan the code that is showing now.',
-      button: 'Scan again',
+      title: tr('This QR code has expired'),
+      body: tr(
+          'The code at the station refreshes regularly so it cannot be shared. Scan the code that is showing now.'),
+      button: tr('Scan again'),
       onTap: _back,
     );
 
@@ -102,10 +104,10 @@ Widget alreadyRecordedResult() => ResultScreen(
       icon: Icons.event_available,
       fg: C.blue,
       bg: C.blueBg,
-      title: 'Already recorded today',
-      body:
-          'You can check in once and check out once each day. Your first time is kept.',
-      button: 'Back to home',
+      title: tr('Already recorded today'),
+      body: tr(
+          'You can check in once and check out once each day. Your first time is kept.'),
+      button: tr('Back to home'),
       onTap: _home,
     );
 
@@ -114,10 +116,10 @@ Widget farResult() => ResultScreen(
       icon: Icons.place_outlined,
       fg: C.red,
       bg: C.redBg,
-      title: 'You are too far from the school',
-      body:
-          'Move closer to the attendance station and try again. Location is checked to stop attendance being recorded for someone else.',
-      button: 'Try again',
+      title: tr('You are too far from the school'),
+      body: tr(
+          'Move closer to the attendance station and try again. Location is checked to stop attendance being recorded for someone else.'),
+      button: tr('Try again'),
       onTap: _back,
     );
 
@@ -127,14 +129,14 @@ Widget offlineResult(String time) => ResultScreen(
       icon: Icons.cloud_outlined,
       fg: C.blue,
       bg: C.blueBg,
-      title: 'Saved on this phone',
+      title: tr('Saved on this phone'),
       time: time,
-      badge: 'Pending sync',
+      badge: tr('Pending sync'),
       badgeFg: C.amber,
       badgeBg: C.amberBg,
-      body:
-          'No signal. Your scan will sync automatically when you are back online.',
-      button: 'Done',
+      body: tr(
+          'No signal. Your scan will sync automatically when you are back online.'),
+      button: tr('Done'),
       onTap: _home,
     );
 

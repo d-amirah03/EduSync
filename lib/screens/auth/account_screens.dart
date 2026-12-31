@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../services/supabase_config.dart';
 import '../../state/app_state.dart';
@@ -26,15 +27,16 @@ class _LanguageScreenState extends State<LanguageScreen> {
   Widget build(BuildContext context) => Screen(
         child: PageBody(
           footer: [
-            AppButton('Apply language', onTap: () {
+            AppButton(tr('Apply language'), onTap: () {
               app.setLanguage(selected);
               Navigator.of(context).pop();
-              toast(context, 'Language set to $selected');
+              toast(context,
+                  trArgs('Language set to {lang}', {'lang': selected}));
             }),
           ],
           children: [
-            const BackHeader('Language'),
-            Text('Choose the language for menus, buttons and messages.',
+            BackHeader(tr('Language')),
+            Text(tr('Choose the language for menus, buttons and messages.'),
                 style: ts(13, color: C.muted)),
             Column(
               children: gap([
@@ -76,7 +78,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
             ),
             NoteBox(
               Icons.info_outline,
-              'Your choice is saved to your account and works on every device.',
+              tr('Your choice is saved to your account and works on every device.'),
               fg: C.muted,
               bg: C.surface,
             ),
@@ -283,7 +285,7 @@ class AccountScreen extends StatelessWidget {
             : (isAdmin ? 'SA' : (isAkp ? 'EH' : 'CZ'));
         final subtitle = isAdmin
             ? app.schoolName
-            : (isAkp ? 'Support staff (AKP)' : 'Teacher');
+            : tr(isAkp ? 'Support staff (AKP)' : 'Teacher');
         final primaryEmail = app.currentUserEmail ??
             (isAdmin ? 'admin.skpm@moe-dl.edu.my' : 'zanibah@moe-dl.edu.my');
         final personalEmail = isAkp
@@ -292,7 +294,7 @@ class AccountScreen extends StatelessWidget {
 
         return PageBody(
           footer: [
-            AppButton('Sign out', outlined: true, onTap: () async {
+            AppButton(tr('Sign out'), outlined: true, onTap: () async {
               if (SupabaseConfig.isConfigured) {
                 await app.signOutSupabase();
               }
@@ -304,9 +306,9 @@ class AccountScreen extends StatelessWidget {
           ],
           children: [
             if (showBack)
-              const BackHeader('Account')
+              BackHeader(tr('Account'))
             else
-              Text('Account', style: ts(20, w: FontWeight.w600)),
+              Text(tr('Account'), style: ts(20, w: FontWeight.w600)),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -348,15 +350,15 @@ class AccountScreen extends StatelessWidget {
                   Icon(Icons.language, size: 18, color: C.ink),
                   const SizedBox(width: 10),
                   Expanded(
-                      child:
-                          Text('Language', style: ts(14, w: FontWeight.w500))),
+                      child: Text(tr('Language'),
+                          style: ts(14, w: FontWeight.w500))),
                   Text(app.language, style: ts(13, color: C.muted)),
                   const SizedBox(width: 4),
                   Icon(Icons.chevron_right, size: 18, color: C.muted),
                 ]),
               ),
             ),
-            Text('Email accounts',
+            Text(tr('Email accounts'),
                 style: ts(13, w: FontWeight.w500, color: C.muted)),
             Container(
               padding: const EdgeInsets.all(14),
@@ -371,9 +373,9 @@ class AccountScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('DELIMa ID (main)',
+                        Text(tr('DELIMa ID (main)'),
                             style: ts(13, w: FontWeight.w500)),
-                        Pill('Verified', fg: C.green, bg: C.greenBg),
+                        Pill(tr('Verified'), fg: C.green, bg: C.greenBg),
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -383,8 +385,9 @@ class AccountScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Personal email', style: ts(13, w: FontWeight.w500)),
-                      Pill(isAkp ? 'Verified' : 'Pending',
+                      Text(tr('Personal email'),
+                          style: ts(13, w: FontWeight.w500)),
+                      Pill(tr(isAkp ? 'Verified' : 'Pending'),
                           fg: isAkp ? C.green : C.amber,
                           bg: isAkp ? C.greenBg : C.amberBg),
                     ],
@@ -395,7 +398,7 @@ class AccountScreen extends StatelessWidget {
               ),
             ),
             Text(
-                'You can sign in with either email. If you cannot use DELIMa, ask your admin to verify your personal email.',
+                tr('You can sign in with either email. If you cannot use DELIMa, ask your admin to verify your personal email.'),
                 style: ts(11, color: C.hint)),
             InkWell(
               borderRadius: BorderRadius.circular(12),
@@ -413,23 +416,23 @@ class AccountScreen extends StatelessWidget {
                   Icon(Icons.lock_outline, size: 18, color: C.ink),
                   const SizedBox(width: 10),
                   Expanded(
-                      child: Text('Change password',
+                      child: Text(tr('Change password'),
                           style: ts(14, w: FontWeight.w500))),
                   Icon(Icons.chevron_right, size: 18, color: C.muted),
                 ]),
               ),
             ),
-            Text('Appearance',
+            Text(tr('Appearance'),
                 style: ts(13, w: FontWeight.w500, color: C.muted)),
             const ThemeChips(),
             if (!isAdmin) ...[
-              Text('Demo controls',
+              Text(tr('Demo controls'),
                   style: ts(13, w: FontWeight.w500, color: C.muted)),
-              AppButton('Reset to mockup state', outlined: true, onTap: () {
+              AppButton(tr('Reset to mockup state'), outlined: true, onTap: () {
                 app.resetToMockup();
                 toast(context, 'Reset: checked in ${app.checkIn}');
               }),
-              AppButton('Start a new day (not checked in)', outlined: true,
+              AppButton(tr('Start a new day (not checked in)'), outlined: true,
                   onTap: () {
                 app.newDay();
                 toast(context, 'New day: scan to check in');

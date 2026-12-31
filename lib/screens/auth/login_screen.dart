@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../services/supabase_config.dart';
 import '../../state/app_state.dart';
@@ -52,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
             border: Border.all(color: sel ? C.blueLine : C.line),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Text(r,
+          child: Text(tr(r),
               textAlign: TextAlign.center,
               style: ts(13, w: FontWeight.w500, color: sel ? C.blue : C.ink)),
         ),
@@ -75,7 +76,7 @@ class _LoginScreenState extends State<LoginScreen> {
             border: Border.all(color: sel ? C.blueLine : C.line),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(label,
+          child: Text(tr(label),
               style: ts(12, w: FontWeight.w500, color: sel ? C.blue : C.ink)),
         ),
       ),
@@ -108,23 +109,23 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _validateEmail(String? v) {
     final value = v?.trim() ?? '';
     if (value.isEmpty) {
-      return usePersonalEmail
+      return tr(usePersonalEmail
           ? 'Please enter your personal email'
-          : 'Please enter your DELIMa ID email';
+          : 'Please enter your DELIMa ID email');
     }
     final emailRegex = RegExp(r'^[\w.-]+@[\w.-]+\.\w{2,}$');
     if (!emailRegex.hasMatch(value)) {
-      return usePersonalEmail
+      return tr(usePersonalEmail
           ? 'Enter a valid email (e.g. name@gmail.com)'
-          : 'Enter a valid email (e.g. name@moe-dl.edu.my)';
+          : 'Enter a valid email (e.g. name@moe-dl.edu.my)');
     }
     return null;
   }
 
   String? _validatePassword(String? v) {
     final value = v ?? '';
-    if (value.isEmpty) return 'Please enter your password';
-    if (value.length < 8) return 'Password must be at least 8 characters';
+    if (value.isEmpty) return tr('Please enter your password');
+    if (value.length < 8) return tr('Password must be at least 8 characters');
     return null;
   }
 
@@ -146,7 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
       if (!ok) {
-        toast(context, 'Invalid email or password. Please try again.');
+        toast(context, tr('Invalid email or password. Please try again.'));
         return;
       }
     } else {
@@ -223,7 +224,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: ts(24, w: FontWeight.w600))),
                       const SizedBox(height: 6),
                       Center(
-                          child: Text('"Smart Attendance, Smarter Management."',
+                          child: Text(
+                              tr('"Smart Attendance, Smarter Management."'),
                               style: ts(13, color: C.muted))),
                       const SizedBox(height: 14),
                       Row(children: [
@@ -237,7 +239,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 10),
                         NoteBox(
                           Icons.badge_outlined,
-                          'AKP: school support staff such as IT, office and other staff.',
+                          tr('AKP: school support staff such as IT, office and other staff.'),
                           fg: C.blue,
                           bg: C.blueBg,
                         ),
@@ -263,7 +265,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 10),
                         NoteBox(
                           Icons.info_outline,
-                          'Personal email works after your admin links it to your account.',
+                          tr('Personal email works after your admin links it to your account.'),
                           fg: C.amber,
                           bg: C.amberBg,
                         ),
@@ -274,12 +276,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           obscureText: hidePassword,
                           validator: _validatePassword,
                           decoration: _dec(
-                            'Password',
+                            tr('Password'),
                             prefix: Icons.lock_outline,
                             suffix: IconButton(
-                              tooltip: hidePassword
+                              tooltip: tr(hidePassword
                                   ? 'Show password'
-                                  : 'Hide password', // D-28
+                                  : 'Hide password'), // D-28
                               icon: Icon(
                                   hidePassword
                                       ? Icons.visibility_outlined
@@ -292,7 +294,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           )),
                       const SizedBox(height: 6),
                       Text(
-                          'Use 8+ characters with A-Z, a-z, a number and a symbol.',
+                          tr('Use 8+ characters with A-Z, a-z, a number and a symbol.'),
                           style: ts(11, color: C.hint)),
                       Align(
                         alignment: Alignment.centerRight,
@@ -301,17 +303,18 @@ class _LoginScreenState extends State<LoginScreen> {
                               MaterialPageRoute(
                                   builder: (_) =>
                                       const CreatePasswordScreen())),
-                          child: Text('Forgot password?',
+                          child: Text(tr('Forgot password?'),
                               style: ts(12, w: FontWeight.w500, color: C.blue)),
                         ),
                       ),
                       AppButton(
-                        _loading ? 'Signing in...' : 'Sign in',
+                        tr(_loading ? 'Signing in...' : 'Sign in'),
                         onTap: _loading ? null : _signIn,
                       ),
                       const SizedBox(height: 12),
                       Center(
-                          child: Text('New here? Ask your admin to add you.',
+                          child: Text(
+                              tr('New here? Ask your admin to add you.'),
                               style: ts(12, color: C.hint))),
                     ]),
               ),
@@ -328,7 +331,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               builder: (_) => const LoginScreen()),
                           (r) => false);
                     },
-                    child: Text('Back to desktop admin view',
+                    child: Text(tr('Back to desktop admin view'),
                         style: ts(12, w: FontWeight.w500, color: C.blue)),
                   )
                 : const SizedBox.shrink(),
@@ -336,12 +339,12 @@ class _LoginScreenState extends State<LoginScreen> {
           TextButton(
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const StationScreen())),
-            child: Text('Open QR station display',
+            child: Text(tr('Open QR station display'),
                 style: ts(12, w: FontWeight.w500, color: C.blue)),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: Text('By Nexus Devs', style: ts(12, color: C.hint)),
+            child: Text(tr('By Nexus Devs'), style: ts(12, color: C.hint)),
           ),
         ]),
       ),

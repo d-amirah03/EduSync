@@ -189,7 +189,7 @@ class _AdminRulesScreenState extends State<AdminRulesScreen> {
                 ),
               ),
               Text(
-                tr('Changes start from the next school day. Past records keep the old rules.'),
+                tr('Changes apply to new scans right after saving. Past records keep the old rules.'),
                 style: ts(12, color: C.hint),
               ),
             ],

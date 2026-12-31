@@ -158,19 +158,20 @@ class DeskTable extends StatelessWidget {
 /// Status chip for desktop tables. Each status has an icon as well as a
 /// colour, so meaning is not shown by colour alone (FR-09, NFR-04).
 Widget statusPill(String s) {
+  final label = tr(s);
   switch (s) {
     case 'Late':
-      return _IconPill(s, Icons.schedule, fg: C.red, bg: C.redBg);
+      return _IconPill(label, Icons.schedule, fg: C.red, bg: C.redBg);
     case 'Left early':
-      return _IconPill(s, Icons.logout, fg: C.red, bg: C.redBg);
+      return _IconPill(label, Icons.logout, fg: C.red, bg: C.redBg);
     case 'On time':
     case 'Active':
-      return _IconPill(s, Icons.check_circle_outline,
+      return _IconPill(label, Icons.check_circle_outline,
           fg: C.green, bg: C.greenBg);
     case 'Invited':
-      return _IconPill(s, Icons.mail_outline, fg: C.amber, bg: C.amberBg);
+      return _IconPill(label, Icons.mail_outline, fg: C.amber, bg: C.amberBg);
     default:
-      return _IconPill(s, Icons.remove_circle_outline,
+      return _IconPill(label, Icons.remove_circle_outline,
           fg: C.muted, bg: C.surface);
   }
 }
@@ -206,8 +207,8 @@ class _IconPill extends StatelessWidget {
       );
 }
 
-InputDecoration searchDec([String hint = 'Search teachers']) => InputDecoration(
-      hintText: hint,
+InputDecoration searchDec([String? hint]) => InputDecoration(
+      hintText: hint ?? tr('Search teachers'),
       hintStyle: ts(14, color: C.hint),
       prefixIcon: Icon(Icons.search, size: 16, color: C.muted),
       contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -631,22 +632,25 @@ class _DesktopShellState extends State<DesktopShell> {
       );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: Row(children: [
-          _sidebar(),
-          Expanded(
-            child: IndexedStack(index: i, children: [
-              DeskDashboard(onExport: () {
-                setState(() => i = 1);
-                toast(context, 'Opening reports');
-              }),
-              const DeskReports(),
-              const DeskAi(),
-              const DeskTeachers(),
-              const DeskTeachers(role: UserRole.akp),
-            ]),
-          ),
-        ]),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) => Scaffold(
+          body: Row(children: [
+            _sidebar(),
+            Expanded(
+              child: IndexedStack(index: i, children: [
+                DeskDashboard(onExport: () {
+                  setState(() => i = 1);
+                  toast(context, tr('Opening reports'));
+                }),
+                const DeskReports(),
+                const DeskAi(),
+                const DeskTeachers(),
+                const DeskTeachers(role: UserRole.akp),
+              ]),
+            ),
+          ]),
+        ),
       );
 }
 
@@ -713,10 +717,11 @@ class _DeskDashboardState extends State<DeskDashboard> {
           final absentCount =
               staff.where((s) => s.attendanceStatus == 'Absent').length;
           return DeskPage(
-            title: "Today's attendance",
-            sub: '${fmtDate(DateTime.now())} - updates live',
+            title: tr("Today's attendance"),
+            sub: trArgs(
+                '{date} - updates live', {'date': fmtDate(DateTime.now())}),
             actions: [
-              DeskButton('Export PDF',
+              DeskButton(tr('Export PDF'),
                   icon: Icons.download, onTap: widget.onExport)
             ],
             children: [
@@ -732,27 +737,33 @@ class _DeskDashboardState extends State<DeskDashboard> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        'Connection lost. Showing the last data. It will refresh when you are back online.',
+                        tr('Connection lost. Showing the last data. It will refresh when you are back online.'),
                         style: ts(13, color: C.red),
                       ),
                     ),
                   ]),
                 ),
               Row(children: [
-                Expanded(child: _BigStat('Present', '$presentCount')),
-                const SizedBox(width: 16),
-                Expanded(child: _BigStat('Late', '$lateCount', danger: true)),
+                Expanded(child: _BigStat(tr('Present'), '$presentCount')),
                 const SizedBox(width: 16),
                 Expanded(
-                    child: _BigStat('Left early', '$earlyCount', danger: true)),
+                    child: _BigStat(tr('Late'), '$lateCount', danger: true)),
                 const SizedBox(width: 16),
-                Expanded(child: _BigStat('Absent', '$absentCount')),
+                Expanded(
+                    child: _BigStat(tr('Left early'), '$earlyCount',
+                        danger: true)),
+                const SizedBox(width: 16),
+                Expanded(child: _BigStat(tr('Absent'), '$absentCount')),
               ]),
               NoteBox(
                 Icons.eco_outlined,
-                'Paperless impact (SDG 12.5): ${app.monthlyLogbookPagesSaved} '
-                'logbook page(s) replaced this month '
-                '(${app.monthlyRecordedScans} digital check-ins @ 25 entries/page).',
+                trArgs(
+                  'Paperless impact (SDG 12.5): {pages} logbook page(s) replaced this month ({scans} digital check-ins @ 25 entries/page).',
+                  {
+                    'pages': '${app.monthlyLogbookPagesSaved}',
+                    'scans': '${app.monthlyRecordedScans}',
+                  },
+                ),
                 fg: C.green,
                 bg: C.greenBg,
               ),
@@ -766,24 +777,26 @@ class _DeskDashboardState extends State<DeskDashboard> {
                 SizedBox(
                     width: 130,
                     child: PickerField(
-                        value: day,
-                        options: const ['Today', 'Yesterday'],
+                        value: tr(day),
+                        options: [tr('Today'), tr('Yesterday')],
                         onChanged: (s) {
-                          setState(() => day = s);
-                          if (s != 'Today') {
+                          final canonical =
+                              s == tr('Yesterday') ? 'Yesterday' : 'Today';
+                          setState(() => day = canonical);
+                          if (canonical != 'Today') {
                             toast(context,
                                 'Live dashboard displays today\'s attendance');
                           }
                         })),
               ]),
               DeskTable(
-                heads: const [
-                  'Name',
-                  'Role',
-                  'Check-in',
-                  'Check-out',
-                  'Location',
-                  'Status'
+                heads: [
+                  tr('Name'),
+                  tr('Role'),
+                  tr('Check-in'),
+                  tr('Check-out'),
+                  tr('Location'),
+                  tr('Status'),
                 ],
                 flex: const [24, 14, 14, 14, 20, 14],
                 rows: [
@@ -792,7 +805,7 @@ class _DeskDashboardState extends State<DeskDashboard> {
                       cellText(s.name),
                       cellText(s.role == UserRole.akp
                           ? 'AKP (${s.akpCategory ?? '-'})'
-                          : 'Teacher'),
+                          : tr('Teacher')),
                       cellText(s.checkIn,
                           c: _isViolation(s.attendanceStatus) ? C.red : C.ink),
                       cellText(s.checkOut),
@@ -901,9 +914,9 @@ class _DeskReportsState extends State<DeskReports> {
         builder: (context, _) {
           final rows = _rows;
           return DeskPage(
-            title: 'Attendance reports',
-            sub:
-                'Generate a record that auditors and education officers can read later',
+            title: tr('Attendance reports'),
+            sub: tr(
+                'Generate a record that auditors and education officers can read later'),
             children: [
               if (ready)
                 Container(
@@ -919,7 +932,7 @@ class _DeskReportsState extends State<DeskReports> {
                       child: Text('Report ready: ${rows.length} staff, $range',
                           style: ts(13, color: C.green)),
                     ),
-                    DeskButton('Open preview',
+                    DeskButton(tr('Open preview'),
                         icon: Icons.picture_as_pdf_outlined,
                         onTap: _openPreview),
                   ]),
@@ -932,10 +945,10 @@ class _DeskReportsState extends State<DeskReports> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('Report options',
+                        Text(tr('Report options'),
                             style: ts(14, w: FontWeight.w500)),
                         const SizedBox(height: 14),
-                        _lbl('Date range'),
+                        _lbl(tr('Date range')),
                         PickerField(
                             value: range,
                             options: const [
@@ -945,28 +958,35 @@ class _DeskReportsState extends State<DeskReports> {
                             ],
                             onChanged: (v) => setState(() => range = v)),
                         const SizedBox(height: 14),
-                        _lbl('Staff'),
+                        _lbl(tr('Staff')),
                         PickerField(
-                            value: person,
-                            options: [_all, for (final s in app.staff) s.name],
-                            onChanged: (v) => setState(() => person = v)),
-                        const SizedBox(height: 14),
-                        _lbl('Report type'),
-                        PickerField(
-                            value: type,
-                            options: const [
-                              'Monthly summary + daily log',
-                              'Monthly summary only'
+                            value: person == _all ? tr(_all) : person,
+                            options: [
+                              tr(_all),
+                              for (final s in app.staff) s.name
                             ],
-                            onChanged: (v) => setState(() => type = v)),
+                            onChanged: (v) => setState(
+                                () => person = v == tr(_all) ? _all : v)),
+                        const SizedBox(height: 14),
+                        _lbl(tr('Report type')),
+                        PickerField(
+                            value: tr(type),
+                            options: [
+                              tr('Monthly summary + daily log'),
+                              tr('Monthly summary only'),
+                            ],
+                            onChanged: (v) => setState(() => type =
+                                v == tr('Monthly summary only')
+                                    ? 'Monthly summary only'
+                                    : 'Monthly summary + daily log')),
                         const SizedBox(height: 56),
-                        DeskButton('Export PDF',
+                        DeskButton(tr('Export PDF'),
                             icon: Icons.download,
                             primary: true,
                             fill: true,
                             onTap: _exportPdf),
                         const SizedBox(height: 10),
-                        DeskButton('Print',
+                        DeskButton(tr('Print'),
                             icon: Icons.print_outlined,
                             fill: true,
                             onTap: _openPreview),
@@ -980,16 +1000,18 @@ class _DeskReportsState extends State<DeskReports> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Preview: daily log, ${fmtDate(DateTime.now())}',
+                          Text(
+                              trArgs('Preview: daily log, {date}',
+                                  {'date': fmtDate(DateTime.now())}),
                               style: ts(14, w: FontWeight.w500)),
                           const SizedBox(height: 14),
                           DeskTable(
-                            heads: const [
-                              'Name',
-                              'Role',
-                              'Check-in',
-                              'Check-out',
-                              'Status'
+                            heads: [
+                              tr('Name'),
+                              tr('Role'),
+                              tr('Check-in'),
+                              tr('Check-out'),
+                              tr('Status'),
                             ],
                             flex: const [26, 14, 14, 14, 14],
                             rows: [
@@ -998,7 +1020,7 @@ class _DeskReportsState extends State<DeskReports> {
                                   cellText(s.name),
                                   cellText(s.role == UserRole.akp
                                       ? 'AKP'
-                                      : 'Teacher'),
+                                      : tr('Teacher')),
                                   cellText(s.checkIn,
                                       c: _DeskDashboardState._isViolation(
                                               s.attendanceStatus)
@@ -1146,14 +1168,15 @@ class _DeskAiState extends State<DeskAi> {
               : '$_currentMonth · ${app.staff.length} staff (sample)';
 
           return DeskPage(
-            title: 'AI attendance summary',
+            title: tr('AI attendance summary'),
             sub: subtitle,
             actions: [
-              DeskButton('Regenerate summary',
+              DeskButton(tr('Regenerate summary'),
                   icon: Icons.auto_awesome,
                   primary: true,
                   onTap: loading ? null : () => _regen(forceRefresh: true)),
-              DeskButton('Export PDF', icon: Icons.download, onTap: () async {
+              DeskButton(tr('Export PDF'), icon: Icons.download,
+                  onTap: () async {
                 await app.exportMonthlyPdfReport(monthLabel: _currentMonth);
               }),
             ],
@@ -1167,7 +1190,7 @@ class _DeskAiState extends State<DeskAi> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Key insights',
+                          Text(tr('Key insights'),
                               style: ts(15, w: FontWeight.w500)),
                           const SizedBox(height: 16),
                           if (loading)
@@ -1180,11 +1203,11 @@ class _DeskAiState extends State<DeskAi> {
                             ...gap([for (final i in insights) _bullet(i)], 14),
                           const SizedBox(height: 18),
                           NoteBox(Icons.lock_outline,
-                              'Names are replaced with codes before data is sent to the AI service.',
+                              tr('Names are replaced with codes before data is sent to the AI service.'),
                               fg: C.green, bg: C.greenBg),
                           const SizedBox(height: 14),
                           NoteBox(Icons.error_outline,
-                              'If the AI service is unavailable, the report shows the plain totals table instead.',
+                              tr('If the AI service is unavailable, the report shows the plain totals table instead.'),
                               fg: C.amber, bg: C.amberBg),
                         ]),
                   ),
@@ -1198,7 +1221,9 @@ class _DeskAiState extends State<DeskAi> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Late arrivals by weekday ($_currentMonth)',
+                          Text(
+                              trArgs('Late arrivals by weekday ({month})',
+                                  {'month': _currentMonth}),
                               style: ts(14, w: FontWeight.w500)),
                           const SizedBox(height: 20),
                           SizedBox(
@@ -1211,7 +1236,9 @@ class _DeskAiState extends State<DeskAi> {
                                 ]),
                           ),
                           const SizedBox(height: 14),
-                          Text('Totals: $totalLate late arrivals.',
+                          Text(
+                              trArgs('Totals: {count} late arrivals.',
+                                  {'count': '$totalLate'}),
                               style: ts(12, color: C.hint)),
                         ]),
                   ),
@@ -1368,10 +1395,11 @@ class _DeskTeachersState extends State<DeskTeachers> {
               members.where((m) => m.accountStatus == 'Invited').length;
           final active = members.length - invited;
           return DeskPage(
-            title: _akp ? 'Support staff (AKP)' : 'Teachers',
-            sub: '$active active - $invited invited',
+            title: tr(_akp ? 'Support staff (AKP)' : 'Teachers'),
+            sub:
+                '$active ${tr('Active').toLowerCase()} - $invited ${tr('Invited').toLowerCase()}',
             actions: [
-              DeskButton(_akp ? 'Add support staff' : 'Add teacher',
+              DeskButton(tr(_akp ? 'Add support staff' : 'Add teacher'),
                   icon: Icons.add, primary: true, onTap: () => _addOrEdit())
             ],
             children: [
@@ -1387,16 +1415,18 @@ class _DeskTeachersState extends State<DeskTeachers> {
                     width: 320,
                     child: TextField(
                         onChanged: (s) => setState(() => q = s),
-                        decoration: searchDec('Search $_noun'))),
+                        decoration: searchDec(tr(_akp
+                            ? 'Search support staff'
+                            : 'Search teacher')))),
               ),
               DeskTable(
                 heads: [
-                  'Name',
-                  _akp ? 'Personal email' : 'School email',
-                  if (_akp) 'Category',
-                  'Status',
-                  'Last scan today',
-                  'Actions'
+                  tr('Name'),
+                  tr(_akp ? 'Personal email' : 'School email'),
+                  if (_akp) tr('Category'),
+                  tr('Status'),
+                  tr('Last scan today'),
+                  tr('Actions'),
                 ],
                 flex: _akp
                     ? const [22, 26, 12, 14, 14, 12]
@@ -1418,16 +1448,16 @@ class _DeskTeachersState extends State<DeskTeachers> {
                           padding: const EdgeInsets.symmetric(
                               vertical: 6, horizontal: 4),
                           child: Text(
-                              m.accountStatus == 'Invited'
+                              tr(m.accountStatus == 'Invited'
                                   ? 'Send reminder'
-                                  : 'Edit',
+                                  : 'Edit'),
                               style: ts(13, w: FontWeight.w500, color: C.blue)),
                         ),
                       ),
                     ]),
                 ],
               ),
-              Text('Live directory from Supabase when connected.',
+              Text(tr('Live directory from Supabase when connected.'),
                   style: ts(12, color: C.hint)),
             ],
           );

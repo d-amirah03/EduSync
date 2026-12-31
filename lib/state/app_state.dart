@@ -1,5 +1,6 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -151,6 +152,7 @@ class AppState extends ChangeNotifier {
 
   UserRole currentRole = UserRole.teacher;
   String language = 'English';
+  bool isSessionRestored = false;
   String? currentUserId;
   String? currentUserName;
   String? currentUserEmail;
@@ -232,6 +234,56 @@ class AppState extends ChangeNotifier {
   int get monthlyLogbookPagesSaved =>
       calculateLogbookPagesSaved(monthlyRecordedScans);
 
+  static const String _langPrefKey = 'edusync_language';
+  static const FlutterSecureStorage _prefStorage = FlutterSecureStorage();
+
+  /// Restores the user's last selected language from local storage.
+  Future<void> loadSavedLanguage() async {
+    try {
+      final saved = await _prefStorage.read(key: _langPrefKey);
+      if (saved != null &&
+          const {'English', 'Bahasa Melayu', '中文', 'தமிழ்'}.contains(saved)) {
+        language = saved;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  /// Restores an active Supabase session on app startup / browser refresh so
+  /// signed-in users are not sent back to the LoginScreen.
+  Future<bool> restoreSessionFromSupabase() async {
+    if (!SupabaseConfig.isConfigured) return false;
+    try {
+      final session = SupabaseConfig.client.auth.currentSession;
+      if (session == null) return false;
+
+      currentUserEmail = session.user.email;
+      final profile = await _authService.fetchCurrentStaffProfile();
+      if (profile != null) {
+        currentUserId = profile['id'] as String?;
+        currentUserName = profile['full_name'] as String?;
+        currentSchoolId = profile['school_id'] as String?;
+        final roleStr = (profile['role'] as String?) ?? 'teacher';
+        if (roleStr == 'admin') {
+          currentRole = UserRole.admin;
+        } else if (roleStr == 'akp') {
+          currentRole = UserRole.akp;
+        } else {
+          currentRole = UserRole.teacher;
+        }
+      }
+      isSessionRestored = true;
+      await loadRulesFromSupabase();
+      await loadStaffFromSupabase();
+      subscribeToAttendanceRealtime();
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('Session restore error: $e');
+      return false;
+    }
+  }
+
   /// Call once after SupabaseConfig.initialize() to start offline sync & realtime.
   Future<void> initializeLiveServices() async {
     _offlineQueue.startNetworkListener();
@@ -278,6 +330,7 @@ class AppState extends ChangeNotifier {
         currentRole = fallbackRole;
       }
 
+      isSessionRestored = true;
       await initializeLiveServices();
       return true;
     } catch (e) {
@@ -306,6 +359,7 @@ class AppState extends ChangeNotifier {
   Future<void> signOutSupabase() async {
     await _attendanceChannel?.unsubscribe();
     await _authService.signOut();
+    isSessionRestored = false;
     currentUserId = null;
     currentUserName = null;
     currentUserEmail = null;
@@ -818,6 +872,7 @@ class AppState extends ChangeNotifier {
   void setLanguage(String lang) {
     language = lang;
     notifyListeners();
+    _prefStorage.write(key: _langPrefKey, value: lang).catchError((_) {});
   }
 
   void setCheckIn(String t, {bool late = false, bool offline = false}) {

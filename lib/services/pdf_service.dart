@@ -1,6 +1,7 @@
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import '../core/l10n.dart';
 
 class PdfService {
   static Future<void> generateAndPreviewMonthlyReport({
@@ -17,24 +18,24 @@ class PdfService {
         build: (pw.Context context) {
           return [
             pw.Text(
-              'EduSync Monthly Attendance Report',
+              trPdf('EduSync Monthly Attendance Report'),
               style: const pw.TextStyle(
                   fontSize: 20, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 4),
-            pw.Text('Period: $monthLabel',
+            pw.Text('${trPdf('Period')}: $monthLabel',
                 style: const pw.TextStyle(fontSize: 12)),
             pw.SizedBox(height: 16),
 
             // Attendance Summary Table
             pw.TableHelper.fromTextArray(
               headers: [
-                'Staff Name',
-                'Role',
-                'Present',
-                'Late',
-                'Early Out',
-                'Leave'
+                trPdf('Staff Name'),
+                trPdf('Role'),
+                trPdf('Present'),
+                trPdf('Late'),
+                trPdf('Early Out'),
+                trPdf('Leave'),
               ],
               data: attendanceRows.map((row) {
                 return [
@@ -51,7 +52,7 @@ class PdfService {
 
             // AI Narrative Summary Box
             pw.Text(
-              'AI Attendance Insights:',
+              trPdf('AI Attendance Insights:'),
               style: const pw.TextStyle(
                   fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
@@ -75,8 +76,8 @@ class PdfService {
             pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
-                pw.Text('Prepared by (Admin): ______________________'),
-                pw.Text('Verified by (Principal): ____________________'),
+                pw.Text(trPdf('Prepared by (Admin): ______________________')),
+                pw.Text(trPdf('Verified by (Principal): ____________________')),
               ],
             ),
           ];

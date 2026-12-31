@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'core/theme.dart';
+import 'screens/admin/admin_home_screen.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/desktop/desktop_screens.dart';
+import 'screens/staff/teacher_screens.dart';
 import 'package:edusync/services/supabase_config.dart';
 import 'state/app_state.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await app.loadSavedLanguage();
   await SupabaseConfig.initialize();
   if (SupabaseConfig.isConfigured) {
+    await app.restoreSessionFromSupabase();
     app.initializeLiveServices();
   }
 
@@ -55,8 +60,23 @@ class EduSyncApp extends StatelessWidget {
                 },
               );
             },
-            home: const LoginScreen(),
+            home: const _InitialRoute(),
           ),
         ),
       );
+}
+
+class _InitialRoute extends StatelessWidget {
+  const _InitialRoute();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!app.isSessionRestored) return const LoginScreen();
+    if (app.isAdmin) {
+      final isWide =
+          MediaQuery.of(context).size.width >= 900 && !phoneMode.value;
+      return isWide ? const DesktopShell() : const AdminShell();
+    }
+    return const TeacherShell();
+  }
 }

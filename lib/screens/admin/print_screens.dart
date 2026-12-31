@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 
@@ -67,18 +68,24 @@ class PrintPreviewScreen extends StatelessWidget {
         margin: const pw.EdgeInsets.all(24),
         build: (context) => [
           pw.Text(
-            reportTitle,
+            trPdf(reportTitle),
             style: const pw.TextStyle(
                 fontSize: 16, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 6),
           pw.Text(
-            'Date: $dateText   Session: $sessionText   Location: $locationText',
+            '${trPdf('Date')}: $dateText   ${trPdf('Session')}: ${trPdf(sessionText)}   ${trPdf('Location')}: $locationText',
             style: const pw.TextStyle(fontSize: 10),
           ),
           pw.SizedBox(height: 14),
           pw.TableHelper.fromTextArray(
-            headers: const ['#', 'Staff No', 'Name', 'Check-In', 'Check-Out'],
+            headers: [
+              '#',
+              trPdf('Staff No'),
+              trPdf('Name'),
+              trPdf('Check-In'),
+              trPdf('Check-Out'),
+            ],
             data: [
               for (var i = 0; i < rows.length; i++)
                 [
@@ -133,22 +140,25 @@ class PrintPreviewScreen extends StatelessWidget {
           child: PageBody(
             footer: [
               AppButton(
-                'Print / Save PDF',
+                tr('Print / Save PDF'),
                 icon: Icons.picture_as_pdf_outlined,
                 onTap: () => _handlePrintOrSavePdf(context),
               ),
               AppButton(
-                'Back to report',
+                tr('Back to report'),
                 outlined: true,
                 onTap: () => Navigator.of(context).pop(),
               ),
             ],
             children: [
-              const BackHeader('Print preview'),
+              BackHeader(tr('Print preview')),
               Heading(
-                'Print & PDF preview',
-                sub: 'Generated in ${app.language} · Ready for print or export',
-                badge: Pill('PDF Ready', fg: C.green, bg: C.greenBg),
+                tr('Print & PDF preview'),
+                sub: trArgs(
+                  'Generated in {lang} · Ready for print or export',
+                  {'lang': app.language},
+                ),
+                badge: Pill(tr('PDF Ready'), fg: C.green, bg: C.greenBg),
               ),
               Container(
                 padding: const EdgeInsets.all(16),
@@ -160,19 +170,20 @@ class PrintPreviewScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(reportTitle, style: ts(16, w: FontWeight.w700)),
+                    Text(tr(reportTitle), style: ts(16, w: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 12,
                       runSpacing: 4,
                       children: [
-                        Text('Date: $dateText', style: ts(12, color: C.muted)),
+                        Text('${tr('Date')}: $dateText',
+                            style: ts(12, color: C.muted)),
                         Text(
-                          'Session: $sessionText',
+                          '${tr('Session')}: ${tr(sessionText)}',
                           style: ts(12, color: C.muted),
                         ),
                         Text(
-                          'Location: $locationText',
+                          '${tr('Location')}: $locationText',
                           style: ts(12, color: C.muted),
                         ),
                       ],
@@ -197,27 +208,27 @@ class PrintPreviewScreen extends StatelessWidget {
                           SizedBox(
                             width: 68,
                             child: Text(
-                              'Staff No',
+                              tr('Staff No'),
                               style: ts(12, w: FontWeight.w600),
                             ),
                           ),
                           Expanded(
                             child: Text(
-                              'Name',
+                              tr('Name'),
                               style: ts(12, w: FontWeight.w600),
                             ),
                           ),
                           SizedBox(
                             width: 82,
                             child: Text(
-                              'Check-In',
+                              tr('Check-In'),
                               style: ts(12, w: FontWeight.w600),
                             ),
                           ),
                           SizedBox(
                             width: 72,
                             child: Text(
-                              'Check-Out',
+                              tr('Check-Out'),
                               textAlign: TextAlign.end,
                               style: ts(12, w: FontWeight.w600),
                             ),

@@ -115,9 +115,10 @@ class AppState extends ChangeNotifier {
         _offlineQueue = offlineQueueService ?? OfflineQueueService() {
     // Wire the offline queue flush handler directly to verifyAttendance
     _offlineQueue.setSyncHandler((scan) async {
+      final action = (scan['action'] as String?) ?? 'check_in';
       final result = await _attendanceService.verifyAttendance(
         token: scan['qrToken'] as String,
-        action: (scan['action'] as String?) ?? 'check_in',
+        action: action,
         latitude: (scan['lat'] as num).toDouble(),
         longitude: (scan['lng'] as num).toDouble(),
         isOfflineSync: true,
@@ -128,7 +129,13 @@ class AppState extends ChangeNotifier {
           result.outcome != 'already_recorded') {
         throw Exception(result.errorMessage ?? 'Sync retry needed');
       }
-      pendingSync = (await _offlineQueue.getPendingCount()) > 0;
+      if (action == 'check_in' && result.isSuccess) {
+        isLate = result.outcome == 'late';
+      }
+    });
+    _offlineQueue.setFlushCompleteHandler((remainingCount) {
+      pendingSyncCount = remainingCount;
+      pendingSync = remainingCount > 0;
       notifyListeners();
     });
   }
@@ -662,6 +669,7 @@ class AppState extends ChangeNotifier {
     final lng = pos?.longitude ?? 0.0;
 
     if (isOffline) {
+      _offlineQueue.startNetworkListener();
       await _offlineQueue.enqueueScan(
         qrToken: qrToken,
         action: action,
@@ -710,6 +718,7 @@ class AppState extends ChangeNotifier {
       return ScanOutcome.expired;
     } catch (_) {
       // Network timeout fallback -> save to encrypted offline queue
+      _offlineQueue.startNetworkListener();
       await _offlineQueue.enqueueScan(
         qrToken: qrToken,
         action: action,

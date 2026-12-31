@@ -373,8 +373,11 @@ class AccountScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(tr('DELIMa ID (main)'),
-                            style: ts(13, w: FontWeight.w500)),
+                        Expanded(
+                          child: Text(tr('DELIMa ID (main)'),
+                              style: ts(13, w: FontWeight.w500)),
+                        ),
+                        const SizedBox(width: 8),
                         Pill(tr('Verified'), fg: C.green, bg: C.greenBg),
                       ],
                     ),
@@ -385,8 +388,11 @@ class AccountScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(tr('Personal email'),
-                          style: ts(13, w: FontWeight.w500)),
+                      Expanded(
+                        child: Text(tr('Personal email'),
+                            style: ts(13, w: FontWeight.w500)),
+                      ),
+                      const SizedBox(width: 8),
                       Pill(tr(isAkp ? 'Verified' : 'Pending'),
                           fg: isAkp ? C.green : C.amber,
                           bg: isAkp ? C.greenBg : C.amberBg),

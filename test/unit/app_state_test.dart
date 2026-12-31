@@ -85,6 +85,7 @@ class _FakeAiService extends Fake implements AiService {
 
 class _FakeOfflineQueueService extends Fake implements OfflineQueueService {
   Future<void> Function(Map<String, dynamic> scan)? attachedHandler;
+  void Function(int remainingCount)? flushCompleteHandler;
   int pendingCount = 0;
   bool listenerStarted = false;
   int flushCalls = 0;
@@ -93,6 +94,11 @@ class _FakeOfflineQueueService extends Fake implements OfflineQueueService {
   void setSyncHandler(
       Future<void> Function(Map<String, dynamic> scan) handler) {
     attachedHandler = handler;
+  }
+
+  @override
+  void setFlushCompleteHandler(void Function(int remainingCount) handler) {
+    flushCompleteHandler = handler;
   }
 
   @override
@@ -106,6 +112,7 @@ class _FakeOfflineQueueService extends Fake implements OfflineQueueService {
   @override
   Future<void> flushQueue() async {
     flushCalls++;
+    flushCompleteHandler?.call(pendingCount);
   }
 }
 

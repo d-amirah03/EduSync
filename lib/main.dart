@@ -7,6 +7,9 @@ import 'state/app_state.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseConfig.initialize();
+  if (SupabaseConfig.isConfigured) {
+    app.initializeLiveServices();
+  }
 
   runApp(const EduSyncApp());
 }

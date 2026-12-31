@@ -106,12 +106,15 @@ class TeacherHome extends StatelessWidget {
                     Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(tr(akp ? 'Work hours' : 'Check in'),
-                              style: ts(13,
-                                  w: akp ? FontWeight.w600 : FontWeight.w400,
-                                  color: akp ? C.ink : C.muted)),
+                          Expanded(
+                            child: Text(tr(akp ? 'Work hours' : 'Check in'),
+                                style: ts(13,
+                                    w: akp ? FontWeight.w600 : FontWeight.w400,
+                                    color: akp ? C.ink : C.muted)),
+                          ),
+                          const SizedBox(width: 8),
                           if (inDone)
-                            app.pendingSync && !outDone
+                            app.pendingSync
                                 ? Pill(tr('Pending sync'),
                                     fg: C.amber, bg: C.amberBg)
                                 : app.isLate
@@ -432,10 +435,24 @@ class TeacherHistory extends StatelessWidget {
           String? today;
           Color todayColor = C.green;
           if (app.checkIn != null) {
-            today = app.checkOut == null
-                ? '${app.checkIn} - in progress'
-                : '${app.checkIn} - ${app.checkOut}';
-            if (app.isLate) todayColor = C.red;
+            if (app.checkOut == null) {
+              if (app.pendingSync) {
+                today = '${app.checkIn} - ${tr('Pending sync')}';
+                todayColor = C.amber;
+              } else {
+                today = '${app.checkIn} - ${tr('Checked in')}';
+                if (app.isLate) todayColor = C.red;
+              }
+            } else {
+              if (app.pendingSync) {
+                today =
+                    '${app.checkIn} - ${app.checkOut} (${tr('Pending sync')})';
+                todayColor = C.amber;
+              } else {
+                today = '${app.checkIn} - ${app.checkOut}';
+                if (app.isLate) todayColor = C.red;
+              }
+            }
           }
           return PageBody(
             footer: [

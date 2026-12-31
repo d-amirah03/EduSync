@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../services/supabase_config.dart';
 import '../staff/station_screen.dart';
@@ -223,6 +224,69 @@ BoxDecoration cardDeco() => BoxDecoration(
     border: Border.all(color: C.line),
     borderRadius: BorderRadius.circular(12));
 
+class _DeskLanguageButton extends StatelessWidget {
+  const _DeskLanguageButton();
+
+  static const _languages = [
+    ('English', 'English'),
+    ('Bahasa Melayu', 'Malay'),
+    ('中文', 'Chinese (Simplified)'),
+    ('தமிழ்', 'Tamil'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) => PopupMenuButton<String>(
+          tooltip: tr('Language'),
+          onSelected: (lang) {
+            app.setLanguage(lang);
+            toast(context, trArgs('Language set to {lang}', {'lang': lang}));
+          },
+          itemBuilder: (_) => [
+            for (final lang in _languages)
+              PopupMenuItem<String>(
+                value: lang.$1,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (app.language == lang.$1)
+                      Icon(Icons.check, size: 16, color: C.blue)
+                    else
+                      const SizedBox(width: 16),
+                    const SizedBox(width: 8),
+                    Text('${lang.$1} (${lang.$2})', style: ts(13)),
+                  ],
+                ),
+              ),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: C.bg,
+              border: Border.all(color: C.line),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.language, size: 16, color: C.ink),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  app.language,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ts(12, w: FontWeight.w500),
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.keyboard_arrow_down, size: 16, color: C.muted),
+            ]),
+          ),
+        ),
+      );
+}
+
 // ---------- login ----------
 
 class DesktopLogin extends StatefulWidget {
@@ -266,19 +330,19 @@ class _DesktopLoginState extends State<DesktopLogin> {
   String? _validateEmail(String? v) {
     final value = v?.trim() ?? '';
     if (value.isEmpty) {
-      return 'Please enter your school email';
+      return tr('Please enter your school email');
     }
     final emailRegex = RegExp(r'^[\w.-]+@[\w.-]+\.\w{2,}$');
     if (!emailRegex.hasMatch(value)) {
-      return 'Enter a valid email format (e.g. name@school.edu.my)';
+      return tr('Enter a valid email format (e.g. name@school.edu.my)');
     }
     return null;
   }
 
   String? _validatePassword(String? v) {
     final value = v ?? '';
-    if (value.isEmpty) return 'Please enter your password';
-    if (value.length < 8) return 'Password must be at least 8 characters';
+    if (value.isEmpty) return tr('Please enter your password');
+    if (value.length < 8) return tr('Password must be at least 8 characters');
     return null;
   }
 
@@ -296,13 +360,14 @@ class _DesktopLoginState extends State<DesktopLogin> {
       if (!mounted) return;
       setState(() => _loading = false);
       if (!ok) {
-        toast(context, 'Invalid administrator credentials');
+        toast(context, tr('Invalid administrator credentials'));
         return;
       }
       if (!app.isAdmin) {
         await app.signOutSupabase();
         if (!mounted) return;
-        toast(context, 'Administrator account required for desktop dashboard');
+        toast(context,
+            tr('Administrator account required for desktop dashboard'));
         return;
       }
     } else {
@@ -315,88 +380,103 @@ class _DesktopLoginState extends State<DesktopLogin> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: C.surface,
-        body: Stack(children: [
-          const Positioned(top: 8, right: 8, child: ThemeIconButton()),
-          Center(
-            child: SingleChildScrollView(
-              child: Container(
-                width: 440,
-                padding: const EdgeInsets.all(36),
-                decoration: BoxDecoration(
-                    color: C.bg,
-                    border: Border.all(color: C.line),
-                    borderRadius: BorderRadius.circular(16)),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 60,
-                            height: 60,
-                            decoration: BoxDecoration(
-                                color: C.blueBg,
-                                borderRadius: BorderRadius.circular(14)),
-                            child:
-                                Icon(Icons.qr_code_2, size: 32, color: C.blue),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) => Scaffold(
+          backgroundColor: C.surface,
+          body: Stack(children: [
+            const Positioned(
+              top: 12,
+              right: 12,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _DeskLanguageButton(),
+                  SizedBox(width: 8),
+                  ThemeIconButton(),
+                ],
+              ),
+            ),
+            Center(
+              child: SingleChildScrollView(
+                child: Container(
+                  width: 440,
+                  padding: const EdgeInsets.all(36),
+                  decoration: BoxDecoration(
+                      color: C.bg,
+                      border: Border.all(color: C.line),
+                      borderRadius: BorderRadius.circular(16)),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 60,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                  color: C.blueBg,
+                                  borderRadius: BorderRadius.circular(14)),
+                              child: Icon(Icons.qr_code_2,
+                                  size: 32, color: C.blue),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Center(
-                            child: Text('EduSync admin',
-                                style: ts(22, w: FontWeight.w600))),
-                        const SizedBox(height: 14),
-                        Center(
-                            child: Text('Sign in to monitor teacher attendance',
-                                style: ts(13, color: C.muted))),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                            controller: email,
-                            keyboardType: TextInputType.emailAddress,
-                            validator: _validateEmail,
-                            decoration: _dec('name@school.edu.my')),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                            controller: pass,
-                            obscureText: true,
-                            validator: _validatePassword,
-                            decoration: _dec('Password')),
-                        const SizedBox(height: 14),
-                        DeskButton(
-                          _loading ? 'Signing in...' : 'Sign in',
-                          primary: true,
-                          fill: true,
-                          onTap: _loading ? null : _signIn,
-                        ),
-                        const SizedBox(height: 14),
-                        Center(
-                            child: Text(
-                                'Only authorised school staff can sign in.',
-                                style: ts(12, color: C.hint))),
-                        const SizedBox(height: 6),
-                        Center(
-                          child: TextButton(
-                            onPressed: () {
-                              phoneMode.value = true;
-                              Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute(
-                                      builder: (_) => const LoginScreen()));
-                            },
-                            child: Text('Teacher? Open the phone view',
-                                style:
-                                    ts(13, w: FontWeight.w500, color: C.blue)),
+                          const SizedBox(height: 14),
+                          Center(
+                              child: Text(tr('EduSync admin'),
+                                  style: ts(22, w: FontWeight.w600))),
+                          const SizedBox(height: 14),
+                          Center(
+                              child: Text(
+                                  tr('Sign in to monitor teacher attendance'),
+                                  style: ts(13, color: C.muted))),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                              controller: email,
+                              keyboardType: TextInputType.emailAddress,
+                              validator: _validateEmail,
+                              decoration: _dec('name@school.edu.my')),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                              controller: pass,
+                              obscureText: true,
+                              validator: _validatePassword,
+                              decoration: _dec(tr('Password'))),
+                          const SizedBox(height: 14),
+                          DeskButton(
+                            tr(_loading ? 'Signing in...' : 'Sign in'),
+                            primary: true,
+                            fill: true,
+                            onTap: _loading ? null : _signIn,
                           ),
-                        ),
-                      ]),
+                          const SizedBox(height: 14),
+                          Center(
+                              child: Text(
+                                  tr('Only authorised school staff can sign in.'),
+                                  style: ts(12, color: C.hint))),
+                          const SizedBox(height: 6),
+                          Center(
+                            child: TextButton(
+                              onPressed: () {
+                                phoneMode.value = true;
+                                Navigator.of(context).pushReplacement(
+                                    MaterialPageRoute(
+                                        builder: (_) => const LoginScreen()));
+                              },
+                              child: Text(tr('Teacher? Open the phone view'),
+                                  style: ts(13,
+                                      w: FontWeight.w500, color: C.blue)),
+                            ),
+                          ),
+                        ]),
+                  ),
                 ),
               ),
             ),
-          ),
-        ]),
+          ]),
+        ),
       );
 }
 
@@ -484,15 +564,21 @@ class _DesktopShellState extends State<DesktopShell> {
               Text('EduSync', style: ts(15, w: FontWeight.w500)),
             ]),
           ),
-          _nav(0, Icons.grid_view, 'Dashboard'),
-          _nav(1, Icons.description_outlined, 'Reports'),
-          _nav(2, Icons.auto_awesome, 'AI summary'),
-          _nav(3, Icons.group_outlined, 'Teachers'),
-          _nav(4, Icons.support_agent_outlined, 'Support staff'),
-          _link(Icons.rule, 'Attendance rules', const AdminRulesScreen()),
+          _nav(0, Icons.grid_view, tr('Dashboard')),
+          _nav(1, Icons.description_outlined, tr('Reports')),
+          _nav(2, Icons.auto_awesome, tr('AI summary')),
+          _nav(3, Icons.group_outlined, tr('Teachers')),
+          _nav(4, Icons.support_agent_outlined, tr('Support staff')),
+          _link(Icons.rule, tr('Attendance rules'), const AdminRulesScreen()),
           const Spacer(),
-          const Align(
-              alignment: Alignment.centerLeft, child: ThemeIconButton()),
+          const Row(
+            children: [
+              Expanded(child: _DeskLanguageButton()),
+              SizedBox(width: 6),
+              ThemeIconButton(),
+            ],
+          ),
+          const SizedBox(height: 8),
           PopupMenuButton<String>(
             tooltip: '',
             onSelected: (v) async {
@@ -512,9 +598,9 @@ class _DesktopShellState extends State<DesktopShell> {
             itemBuilder: (_) => [
               PopupMenuItem(
                   value: 'qr',
-                  child: Text('QR station display', style: ts(14))),
+                  child: Text(tr('QR station display'), style: ts(14))),
               PopupMenuItem(
-                  value: 'out', child: Text('Sign out', style: ts(14))),
+                  value: 'out', child: Text(tr('Sign out'), style: ts(14))),
             ],
             child: Row(children: [
               Container(

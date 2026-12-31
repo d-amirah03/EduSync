@@ -8,13 +8,16 @@ class OfflineQueueService {
     FlutterSecureStorage? storage,
     Connectivity? connectivity,
     Future<void> Function(Map<String, dynamic> scan)? onSyncScan,
+    void Function(int remainingCount)? onFlushComplete,
   })  : _storage = storage ?? const FlutterSecureStorage(),
         _connectivity = connectivity ?? Connectivity(),
-        _onSyncScan = onSyncScan;
+        _onSyncScan = onSyncScan,
+        _onFlushComplete = onFlushComplete;
 
   final FlutterSecureStorage _storage;
   final Connectivity _connectivity;
   Future<void> Function(Map<String, dynamic> scan)? _onSyncScan;
+  void Function(int remainingCount)? _onFlushComplete;
 
   static const String _queueKey = 'edusync_offline_attendance_queue';
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
@@ -24,6 +27,11 @@ class OfflineQueueService {
   void setSyncHandler(
       Future<void> Function(Map<String, dynamic> scan) handler) {
     _onSyncScan = handler;
+  }
+
+  /// Attach a callback notified after [flushQueue] updates encrypted storage.
+  void setFlushCompleteHandler(void Function(int remainingCount) handler) {
+    _onFlushComplete = handler;
   }
 
   /// Listen for internet changes and auto-flush within < 5s when online.
@@ -93,6 +101,7 @@ class OfflineQueueService {
       } else {
         await _storage.write(key: _queueKey, value: jsonEncode(remaining));
       }
+      _onFlushComplete?.call(remaining.length);
     } finally {
       _isFlushing = false;
     }

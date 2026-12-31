@@ -192,6 +192,25 @@ const Map<String, Map<String, String>> _translations = {
         'Langsung hari ini: hadir, lewat, tidak hadir',
     'Reports and print': 'Laporan dan cetak',
     'Export, print and view PDF': 'Eksport, cetak dan lihat PDF',
+    // Desktop admin
+    'EduSync admin': 'Pentadbir EduSync',
+    'Sign in to monitor teacher attendance':
+        'Log masuk untuk memantau kehadiran guru',
+    'Only authorised school staff can sign in.':
+        'Hanya staf sekolah yang dibenarkan boleh log masuk.',
+    'Teacher? Open the phone view': 'Guru? Buka paparan telefon',
+    'Please enter your school email': 'Sila masukkan e-mel sekolah anda',
+    'Enter a valid email format (e.g. name@school.edu.my)':
+        'Masukkan format e-mel sah (cth. nama@school.edu.my)',
+    'Invalid administrator credentials': 'Maklumat pentadbir tidak sah',
+    'Administrator account required for desktop dashboard':
+        'Akaun pentadbir diperlukan untuk papan pemuka desktop',
+    'Dashboard': 'Papan pemuka',
+    'Reports': 'Laporan',
+    'AI summary': 'Ringkasan AI',
+    'Teachers': 'Guru',
+    'Attendance rules': 'Peraturan kehadiran',
+    'QR station display': 'Paparan stesen QR',
   },
   '中文': {
     '"Smart Attendance, Smarter Management."': '"智能考勤，更智慧的管理。"',
@@ -295,6 +314,21 @@ const Map<String, Map<String, String>> _translations = {
     "Today's attendance": '今日考勤',
     'Attendance dashboard': '考勤仪表板',
     'Reports and print': '报表与打印',
+    'EduSync admin': 'EduSync 管理端',
+    'Sign in to monitor teacher attendance': '登录以监控教师考勤',
+    'Only authorised school staff can sign in.': '仅限授权学校教职工登录。',
+    'Teacher? Open the phone view': '教师？打开手机视图',
+    'Please enter your school email': '请输入您的学校邮箱',
+    'Enter a valid email format (e.g. name@school.edu.my)':
+        '请输入有效邮箱格式（例如 name@school.edu.my）',
+    'Invalid administrator credentials': '管理员凭据无效',
+    'Administrator account required for desktop dashboard': '桌面仪表板需要管理员账号',
+    'Dashboard': '仪表板',
+    'Reports': '报表',
+    'AI summary': 'AI 摘要',
+    'Teachers': '教师',
+    'Attendance rules': '考勤规则',
+    'QR station display': '二维码签到屏',
   },
   'தமிழ்': {
     '"Smart Attendance, Smarter Management."':
@@ -360,5 +394,19 @@ const Map<String, Map<String, String>> _translations = {
     'Absent': 'வராதவர்',
     'Early': 'முன்கூட்டியே',
     "Today's attendance": 'இன்றைய வருகை',
+    'EduSync admin': 'EduSync நிர்வாகம்',
+    'Sign in to monitor teacher attendance':
+        'ஆசிரியர் வருகையைக் கண்காணிக்க உள்நுழைக',
+    'Only authorised school staff can sign in.':
+        'அங்கீகரிக்கப்பட்ட பள்ளிப் பணியாளர்கள் மட்டுமே உள்நுழையலாம்.',
+    'Teacher? Open the phone view': 'ஆசிரியரா? தொலைபேசி பார்வையைத் திறக்கவும்',
+    'Please enter your school email': 'உங்கள் பள்ளி மின்னஞ்சலை உள்ளிடவும்',
+    'Invalid administrator credentials': 'தவறான நிர்வாகி விவரங்கள்',
+    'Dashboard': 'முகப்புப் பலகை',
+    'Reports': 'அறிக்கைகள்',
+    'AI summary': 'AI சுருக்கம்',
+    'Teachers': 'ஆசிரியர்கள்',
+    'Attendance rules': 'வருகை விதிகள்',
+    'QR station display': 'QR நிலைய திரை',
   },
 };

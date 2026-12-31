@@ -126,6 +126,7 @@ void main() {
       expect(fakeFunctions.lastBody, {
         'month': '2026-12',
         'force_refresh': true,
+        'language': 'English',
       });
       expect(summary.isAiGenerated, isTrue);
       expect(summary.insights.length, 3);

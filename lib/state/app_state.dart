@@ -814,6 +814,7 @@ class AppState extends ChangeNotifier {
       final result = await _aiService.getMonthlySummary(
         month: month,
         forceRefresh: forceRefresh,
+        language: language,
       );
       latestAiSummary = result;
       return result;

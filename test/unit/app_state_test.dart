@@ -72,6 +72,7 @@ class _FakeAiService extends Fake implements AiService {
   Future<AiMonthlySummaryResult> getMonthlySummary({
     required String month,
     bool forceRefresh = false,
+    String language = 'English',
   }) async {
     return summaryToReturn ??
         AiMonthlySummaryResult(

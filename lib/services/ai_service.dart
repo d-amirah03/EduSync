@@ -61,6 +61,7 @@ class AiService {
   Future<AiMonthlySummaryResult> getMonthlySummary({
     required String month,
     bool forceRefresh = false,
+    String language = 'English',
   }) async {
     try {
       final response = await _client.functions.invoke(
@@ -68,6 +69,7 @@ class AiService {
         body: {
           'month': month,
           'force_refresh': forceRefresh,
+          'language': language,
         },
       );
 

@@ -211,6 +211,15 @@ Deno.serve(async (req: Request) => {
       ? body.month
       : defaultMonth;
     const forceRefresh: boolean = Boolean(body?.force_refresh);
+    const allowedLanguages: Record<string, string> = {
+      "English": "English",
+      "Bahasa Melayu": "Bahasa Melayu",
+      "中文": "Simplified Chinese",
+      "தமிழ்": "Tamil",
+    };
+    const requestedLang = typeof body?.language === "string" && body.language in allowedLanguages
+      ? allowedLanguages[body.language]
+      : "English";
 
     if (!forceRefresh) {
       const { data: cached } = await supabase
@@ -333,6 +342,7 @@ Deno.serve(async (req: Request) => {
     const prompt = [
       `Analyze this pseudonymized school attendance data for month ${month}.`,
       `Return ONLY valid JSON: {"insights": ["insight 1", "insight 2", "insight 3"]}.`,
+      `Write all 3 insights in ${requestedLang}. Keep staff codes (e.g. TCH-01, AKP-01) unchanged.`,
       `Each insight must be 1 concise sentence for a school administrator highlighting recurring late arrivals, early departures, or weekday trends. Use only staff codes (e.g. TCH-01, AKP-01). Do not recommend disciplinary action.`,
       `Summary totals: ${JSON.stringify(plainTotals)}`,
       `Coded records: ${JSON.stringify(pseudonymisedRecords.slice(0, 200))}`,
